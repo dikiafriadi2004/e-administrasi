@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\EnsureKaprodi;
 use App\Http\Middleware\EnsureMahasiswa;
 use App\Http\Middleware\EnsurePasswordChanged;
+use App\Http\Middleware\EnsureSuperadmin;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -24,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'mahasiswa' => EnsureMahasiswa::class,
             'admin' => EnsureAdmin::class,
             'kaprodi' => EnsureKaprodi::class,
+            'superadmin' => EnsureSuperadmin::class,
             'password.changed' => EnsurePasswordChanged::class,
         ]);
 

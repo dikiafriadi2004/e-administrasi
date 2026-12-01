@@ -149,12 +149,27 @@
                     Rasio Dosen
                 </x-sidebar-link>
             @endif
+
+            @if ($role === 'superadmin')
+                <x-sidebar-link :href="route('superadmin.dashboard')" :active="request()->routeIs('superadmin.dashboard')" icon="layout-dashboard">
+                    Dashboard
+                </x-sidebar-link>
+
+                <p class="mt-5 mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-widest text-slate-400">Manajemen</p>
+                <x-sidebar-link :href="route('superadmin.prodis.index')" :active="request()->routeIs('superadmin.prodis.*')" icon="landmark">
+                    Program Studi
+                </x-sidebar-link>
+            @endif
         </nav>
 
         {{-- User profile --}}
         <div class="border-t border-slate-100 px-3 py-3">
+            @if (auth()->user()?->role !== 'superadmin')
             <a href="{{ route(auth()->user()?->role . '.profil.show') }}"
                class="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-brand-50 group">
+            @else
+            <div class="flex items-center gap-3 rounded-xl px-3 py-2.5">
+            @endif
                 <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">
                     {{ strtoupper(substr(auth()->user()?->name ?? 'U', 0, 1)) }}
                 </div>
@@ -162,8 +177,14 @@
                     <p class="truncate text-xs font-semibold text-slate-800">{{ auth()->user()?->name }}</p>
                     <p class="truncate text-[10px] capitalize text-slate-400">{{ auth()->user()?->role }}</p>
                 </div>
+                @if (auth()->user()?->role !== 'superadmin')
                 <x-icon name="chevron-right" class="h-3.5 w-3.5 text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity" />
+                @endif
+            @if (auth()->user()?->role !== 'superadmin')
             </a>
+            @else
+            </div>
+            @endif
         </div>
     </aside>
 
