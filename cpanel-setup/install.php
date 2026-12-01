@@ -109,9 +109,27 @@ function runArtisan(string $command): array {
         return ['ok' => $code === 0, 'output' => implode("\n", $output), 'method' => 'exec'];
     }
 
-    // Fallback: bootstrap Laravel kernel
+    if (function_exists('shell_exec')) {
+        $output = shell_exec($fullCmd);
+        return ['ok' => true, 'output' => $output ?? '', 'method' => 'shell_exec'];
+    }
+
+    // Fallback: bootstrap Laravel kernel — pastikan APP_KEY sudah ada dulu
+    $envContent = file_exists(ENV_PATH) ? file_get_contents(ENV_PATH) : '';
+    $appKey = '';
+    if (preg_match('/^APP_KEY=(.+)$/m', $envContent, $m)) {
+        $appKey = trim($m[1], " \t\"'");
+    }
+    if (empty($appKey) || $appKey === 'SomeRandomString') {
+        // Jangan bootstrap Laravel tanpa APP_KEY
+        return ['ok' => false, 'output' => 'exec/shell_exec tidak tersedia dan APP_KEY belum ada. Generate key manual dulu.', 'method' => 'none'];
+    }
+
     try {
-        require_once BASE_PATH . '/vendor/autoload.php';
+        if (!defined('LARAVEL_BOOTED')) {
+            require_once BASE_PATH . '/vendor/autoload.php';
+            define('LARAVEL_BOOTED', true);
+        }
         $app = require BASE_PATH . '/bootstrap/app.php';
         $kernel = $app->make(\Illuminate\Contracts\Console\Kernel::class);
         $parts = explode(' ', $command, 2);

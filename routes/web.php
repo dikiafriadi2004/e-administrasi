@@ -9,15 +9,31 @@ use Illuminate\Support\Facades\Route;
 Route::match(['GET', 'POST'], '/installer', function () {
     $installFile = public_path('install.php');
     if (! file_exists($installFile)) {
-        return response('<h2 style="font-family:sans-serif;color:#dc2626;padding:40px">File install.php tidak ditemukan di public/</h2>', 404);
+        return response('<h2 style="font-family:sans-serif;color:#dc2626;padding:40px">File install.php tidak ditemukan di public/. Copy dari cpanel-setup/install.php ke public/install.php</h2>', 404);
     }
-    // Hapus output buffering Laravel agar output installer bersih
-    while (ob_get_level()) {
+    // Set BASE_PATH agar install.php bisa pakai konstanta yang benar
+    if (! defined('BASE_PATH')) {
+        define('BASE_PATH', base_path());
+    }
+    if (! defined('ENV_PATH')) {
+        define('ENV_PATH', base_path('.env'));
+    }
+    if (! defined('CPANEL_ENV_PATH')) {
+        define('CPANEL_ENV_PATH', base_path('cpanel-setup/.env.cpanel'));
+    }
+    // Bersihkan semua output buffer aktif
+    while (ob_get_level() > 0) {
         ob_end_clean();
     }
     require $installFile;
     exit;
-})->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class);
+})->withoutMiddleware([
+    \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
+    \App\Http\Middleware\EnsurePasswordChanged::class,
+    \App\Http\Middleware\EnsureMahasiswa::class,
+    \App\Http\Middleware\EnsureAdmin::class,
+    \App\Http\Middleware\EnsureKaprodi::class,
+]);
 
 // Root: redirect ke dashboard role masing-masing atau ke login
 Route::get('/', function () {
