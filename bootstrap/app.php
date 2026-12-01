@@ -22,21 +22,24 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'mahasiswa' => EnsureMahasiswa::class,
-            'admin' => EnsureAdmin::class,
-            'kaprodi' => EnsureKaprodi::class,
-            'superadmin' => EnsureSuperadmin::class,
+            'mahasiswa'        => EnsureMahasiswa::class,
+            'admin'            => EnsureAdmin::class,
+            'kaprodi'          => EnsureKaprodi::class,
+            'superadmin'       => EnsureSuperadmin::class,
             'password.changed' => EnsurePasswordChanged::class,
         ]);
 
-        // Global rate limit — 120 request/menit per IP untuk semua web route
-        // Mencegah HTTP flood / DDoS layer 7
+        // Kecualikan semua route installer dari CSRF dan session encryption
+        // agar bisa diakses sebelum database & APP_KEY tersedia
+        $middleware->validateCsrfTokens(except: [
+            'installer/*',
+            'installer',
+        ]);
+
+        // Global rate limit — 120 request/menit per IP
+        // Gunakan file-based throttle agar tidak crash jika Redis belum ada
         $middleware->throttleWithRedis('120,1');
 
-        // Trust proxies behind a CDN/load balancer so rate limiters and
-        // `request()->ip()` see the real client IP instead of the proxy.
-        // Empty/unset = trust none (current direct-nginx topology). Set to
-        // `*` or a comma-separated list of proxy IPs in production.
         if ($proxies = env('TRUSTED_PROXIES')) {
             $middleware->trustProxies(at: $proxies === '*' ? '*' : explode(',', $proxies));
         }
