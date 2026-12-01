@@ -4,31 +4,54 @@ use App\Http\Controllers\PreviewSuratController;
 use Illuminate\Support\Facades\Route;
 
 // ── Web Installer ──────────────────────────────────────────────────────────
-// Di Plesk/Apache: akses langsung via /install.php
-// Di Herd/Nginx lokal: akses via /installer (route ini)
+// Menjalankan install.php sebagai subprocess PHP terpisah
+// agar tidak ada konflik dengan Laravel bootstrap
 Route::match(['GET', 'POST'], '/installer', function () {
     $installFile = public_path('install.php');
     if (! file_exists($installFile)) {
-        return response('<h2 style="font-family:sans-serif;color:#dc2626;padding:40px">File install.php tidak ditemukan di public/. Copy dari cpanel-setup/install.php ke public/install.php</h2>', 404);
+        return response('<h2 style="font-family:sans-serif;color:#dc2626;padding:40px">File install.php tidak ditemukan di public/.</h2>', 404);
     }
 
-    // Jalankan install.php sebagai proses PHP terpisah agar tidak konflik dengan Laravel
-    $php = PHP_BINARY ?: 'php';
-    $output = null;
+    $php = PHP_BINARY;
 
-    // Set environment variables yang dibutuhkan
-    $_SERVER['INSTALLER_MODE'] = '1';
-    $_SERVER['INSTALLER_BASE_PATH'] = base_path();
+    // Bangun CLI command dengan environment dari request
+    $method = request()->method();
+    $queryString = http_build_query(request()->query());
+    $postData = $method === 'POST' ? http_build_query(request()->post()) : '';
 
-    // Gunakan subprocess jika exec tersedia
+    // Buat script wrapper yang set superglobals lalu jalankan installer
+    $wrapperScript = sys_get_temp_dir() . '/installer_wrapper_' . getmypid() . '.php';
+
+    $wrapperContent = '<?php
+// Set environment agar install.php berjalan standalone
+$_GET = ' . var_export(request()->query(), true) . ';
+$_POST = ' . var_export(request()->post(), true) . ';
+$_SERVER[\'REQUEST_METHOD\'] = ' . var_export($method, true) . ';
+$_SERVER[\'QUERY_STRING\'] = ' . var_export($queryString, true) . ';
+$_SERVER[\'HTTP_HOST\'] = ' . var_export(request()->getHost(), true) . ';
+$_SERVER[\'REQUEST_URI\'] = ' . var_export(request()->getRequestUri(), true) . ';
+$_SESSION = ' . var_export(session()->all(), true) . ';
+// Jalankan installer
+require ' . var_export($installFile, true) . ';
+';
+
+    file_put_contents($wrapperScript, $wrapperContent);
+
+    $output = '';
+    $returnCode = 0;
     if (function_exists('exec')) {
-        $url = url()->current();
-        $method = request()->method();
-        $queryString = http_build_query(request()->query());
-        // Fallback ke direct include dengan konstanta yang benar
+        exec(escapeshellarg($php) . ' ' . escapeshellarg($wrapperScript) . ' 2>&1', $lines, $returnCode);
+        $output = implode("\n", $lines);
     }
 
-    // Direct include dengan konstanta yang sudah benar
+    @unlink($wrapperScript);
+
+    if ($output) {
+        return response($output);
+    }
+
+    // Fallback jika exec tidak tersedia — gunakan output buffer trick
+    // dengan mendefinisikan konstanta sebelum include
     if (! defined('BASE_PATH')) {
         define('BASE_PATH', base_path());
     }
@@ -39,21 +62,15 @@ Route::match(['GET', 'POST'], '/installer', function () {
         define('CPANEL_ENV_PATH', base_path('cpanel-setup/.env.cpanel'));
     }
 
-    // Tutup semua output buffer Laravel
     while (ob_get_level() > 0) {
         ob_end_clean();
     }
 
-    // Jalankan installer
-    try {
-        require $installFile;
-    } catch (\Throwable $e) {
-        http_response_code(500);
-        echo '<pre style="font-family:monospace;padding:20px;color:red">';
-        echo 'Installer Error: ' . htmlspecialchars($e->getMessage()) . "\n";
-        echo 'File: ' . $e->getFile() . ':' . $e->getLine();
-        echo '</pre>';
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
     }
+
+    require $installFile;
     exit;
 })->withoutMiddleware([
     \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,
