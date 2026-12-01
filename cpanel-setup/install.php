@@ -9,6 +9,37 @@ define('BASE_PATH', dirname(__DIR__));
 define('ENV_PATH', BASE_PATH . '/.env');
 define('CPANEL_ENV_PATH', BASE_PATH . '/cpanel-setup/.env.cpanel');
 
+// ─── Cek vendor/ sebelum apapun ──────────────────────────────────────────────
+if (!file_exists(BASE_PATH . '/vendor/autoload.php')) {
+    http_response_code(500);
+    echo '<!DOCTYPE html><html><head><meta charset="utf-8">
+    <title>Installer Error</title>
+    <style>
+        body { font-family: sans-serif; background: #f8f9fa; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+        .box { background: white; border-radius: 12px; padding: 40px; max-width: 560px; box-shadow: 0 4px 24px rgba(0,0,0,.08); text-align: center; }
+        h2 { color: #dc2626; margin-bottom: 12px; }
+        p { color: #555; line-height: 1.6; }
+        code { background: #fef2f2; color: #dc2626; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
+        .steps { text-align: left; background: #f9fafb; border-radius: 8px; padding: 16px 20px; margin-top: 20px; }
+        .steps li { margin-bottom: 8px; color: #374151; }
+    </style>
+    </head><body>
+    <div class="box">
+        <h2>⚠️ Folder vendor/ Tidak Ditemukan</h2>
+        <p>File ZIP yang diupload tidak menyertakan folder <code>vendor/</code> yang diperlukan untuk menjalankan aplikasi.</p>
+        <div class="steps">
+            <strong>Cara memperbaiki:</strong>
+            <ol class="steps">
+                <li>Minta tim developer untuk membuat ulang file ZIP <strong>dengan menyertakan folder <code>vendor/</code></strong></li>
+                <li>Extract ulang dan upload kembali ke hosting</li>
+                <li>Akses kembali halaman installer ini</li>
+            </ol>
+        </div>
+    </div>
+    </body></html>';
+    exit;
+}
+
 session_start();
 
 // ─── Helper Functions ────────────────────────────────────────────────────────
