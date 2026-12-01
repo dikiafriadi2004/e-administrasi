@@ -3,8 +3,10 @@
 namespace App\Models;
 
 use Database\Factories\DosenFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Dosen extends Model
@@ -13,6 +15,7 @@ class Dosen extends Model
     use HasFactory;
 
     protected $fillable = [
+        'prodi_id',
         'nama',
         'nip',
         'kapasitas_maksimal',
@@ -27,6 +30,26 @@ class Dosen extends Model
             'bidang_kajian' => 'array',
             'mata_kuliah' => 'array',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::addGlobalScope('prodi', function (Builder $query) {
+            if (auth()->check() && auth()->user()->role !== 'superadmin' && auth()->user()->prodi_id) {
+                $query->where(static::getModel()->getTable().'.prodi_id', auth()->user()->prodi_id);
+            }
+        });
+
+        static::creating(function ($model) {
+            if (auth()->check() && auth()->user()->role !== 'superadmin' && empty($model->prodi_id)) {
+                $model->prodi_id = auth()->user()->prodi_id;
+            }
+        });
+    }
+
+    public function prodi(): BelongsTo
+    {
+        return $this->belongsTo(Prodi::class);
     }
 
     /**

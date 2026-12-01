@@ -101,7 +101,10 @@ require '.var_export($installFile, true).';
 // Root: redirect ke dashboard role masing-masing atau ke login
 Route::get('/', function () {
     if (auth()->check()) {
-        return redirect()->route(auth()->user()->role.'.dashboard');
+        $role = auth()->user()->role;
+        $route = $role === 'superadmin' ? 'superadmin.dashboard' : "{$role}.dashboard";
+
+        return redirect()->route($route);
     }
 
     return redirect()->route('login');
@@ -129,5 +132,11 @@ Route::middleware(['auth', 'kaprodi'])
     ->prefix('kaprodi')
     ->name('kaprodi.')
     ->group(base_path('routes/kaprodi.php'));
+
+// Superadmin routes
+Route::middleware(['auth', 'superadmin'])
+    ->prefix('superadmin')
+    ->name('superadmin.')
+    ->group(base_path('routes/superadmin.php'));
 
 require __DIR__.'/auth.php';
