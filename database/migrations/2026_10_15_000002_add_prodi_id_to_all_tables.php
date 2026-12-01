@@ -6,22 +6,23 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    // Mapping tabel ke kolom posisi after (kolom pertama yang pasti ada)
+    private array $tables = [
+        'users'           => 'id',
+        'mahasiswas'      => 'id',
+        'dosens'          => 'id',
+        'pengajuan_surat' => 'id',
+        'pengajuan_judul' => 'id',
+        'pengaturan'      => 'key',   // pengaturan tidak punya kolom id
+        'templates_surat' => 'id',
+    ];
+
     public function up(): void
     {
-        $tables = [
-            'users',
-            'mahasiswas',
-            'dosens',
-            'pengajuan_surat',
-            'pengajuan_judul',
-            'pengaturan',
-            'templates_surat',
-        ];
-
-        foreach ($tables as $tableName) {
-            Schema::table($tableName, function (Blueprint $table) use ($tableName) {
+        foreach ($this->tables as $tableName => $afterColumn) {
+            Schema::table($tableName, function (Blueprint $table) use ($tableName, $afterColumn) {
                 if (! Schema::hasColumn($tableName, 'prodi_id')) {
-                    $table->unsignedBigInteger('prodi_id')->nullable()->after('id');
+                    $table->unsignedBigInteger('prodi_id')->nullable()->after($afterColumn);
                     $table->foreign('prodi_id')->references('id')->on('prodis')->nullOnDelete();
                 }
             });
@@ -30,20 +31,10 @@ return new class extends Migration
 
     public function down(): void
     {
-        $tables = [
-            'users',
-            'mahasiswas',
-            'dosens',
-            'pengajuan_surat',
-            'pengajuan_judul',
-            'pengaturan',
-            'templates_surat',
-        ];
-
-        foreach ($tables as $tableName) {
+        foreach (array_keys($this->tables) as $tableName) {
             Schema::table($tableName, function (Blueprint $table) use ($tableName) {
                 if (Schema::hasColumn($tableName, 'prodi_id')) {
-                    $table->dropForeign([$tableName === 'pengaturan' ? 'pengaturan_prodi_id_foreign' : "{$tableName}_prodi_id_foreign"]);
+                    $table->dropForeign(["{$tableName}_prodi_id_foreign"]);
                     $table->dropColumn('prodi_id');
                 }
             });

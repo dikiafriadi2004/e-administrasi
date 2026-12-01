@@ -90,8 +90,7 @@ class InstallerController extends Controller
     public function runSetup(): RedirectResponse
     {
         try {
-            // Generate APP_KEY langsung ke .env via PHP murni
-            // SEBELUM Artisan dipanggil — agar enkripsi tidak crash
+            // 1. Generate APP_KEY langsung ke .env via PHP murni
             $envPath = base_path('.env');
             $envContent = file_exists($envPath) ? file_get_contents($envPath) : '';
             $currentKey = '';
@@ -107,21 +106,23 @@ class InstallerController extends Controller
                     $envContent .= "\nAPP_KEY=".$newKey;
                 }
                 file_put_contents($envPath, $envContent);
-
-                // Reload config agar key baru terbaca
                 config(['app.key' => $newKey]);
             }
 
+            // 2. Migrate
             Artisan::call('migrate', ['--force' => true]);
+
+            // 3. Seed pengaturan
             Artisan::call('db:seed', ['--class' => 'PengaturanSeeder', '--force' => true]);
+
+            // 4. Buat template surat
             Artisan::call('surat:buat-template', ['jenis' => 'semua']);
 
-            // Storage link
+            // 5. Storage link
             if (! is_link(public_path('storage'))) {
                 try {
                     Artisan::call('storage:link');
                 } catch (\Throwable) {
-                    // Buat symlink manual jika artisan gagal
                     @symlink(storage_path('app/public'), public_path('storage'));
                 }
             }
@@ -129,8 +130,12 @@ class InstallerController extends Controller
             session(['setup_done' => true]);
 
             return redirect()->route('installer.index', ['step' => 4]);
+
         } catch (\Throwable $e) {
-            return back()->withErrors(['setup' => 'Setup gagal: '.$e->getMessage()]);
+            // Simpan error ke session agar tampil di view
+            return redirect()
+                ->route('installer.index', ['step' => 3])
+                ->withErrors(['setup' => $e->getMessage()]);
         }
     }
 
