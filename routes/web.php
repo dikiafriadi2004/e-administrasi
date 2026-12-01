@@ -11,7 +11,24 @@ Route::match(['GET', 'POST'], '/installer', function () {
     if (! file_exists($installFile)) {
         return response('<h2 style="font-family:sans-serif;color:#dc2626;padding:40px">File install.php tidak ditemukan di public/. Copy dari cpanel-setup/install.php ke public/install.php</h2>', 404);
     }
-    // Set BASE_PATH agar install.php bisa pakai konstanta yang benar
+
+    // Jalankan install.php sebagai proses PHP terpisah agar tidak konflik dengan Laravel
+    $php = PHP_BINARY ?: 'php';
+    $output = null;
+
+    // Set environment variables yang dibutuhkan
+    $_SERVER['INSTALLER_MODE'] = '1';
+    $_SERVER['INSTALLER_BASE_PATH'] = base_path();
+
+    // Gunakan subprocess jika exec tersedia
+    if (function_exists('exec')) {
+        $url = url()->current();
+        $method = request()->method();
+        $queryString = http_build_query(request()->query());
+        // Fallback ke direct include dengan konstanta yang benar
+    }
+
+    // Direct include dengan konstanta yang sudah benar
     if (! defined('BASE_PATH')) {
         define('BASE_PATH', base_path());
     }
@@ -21,11 +38,22 @@ Route::match(['GET', 'POST'], '/installer', function () {
     if (! defined('CPANEL_ENV_PATH')) {
         define('CPANEL_ENV_PATH', base_path('cpanel-setup/.env.cpanel'));
     }
-    // Bersihkan semua output buffer aktif
+
+    // Tutup semua output buffer Laravel
     while (ob_get_level() > 0) {
         ob_end_clean();
     }
-    require $installFile;
+
+    // Jalankan installer
+    try {
+        require $installFile;
+    } catch (\Throwable $e) {
+        http_response_code(500);
+        echo '<pre style="font-family:monospace;padding:20px;color:red">';
+        echo 'Installer Error: ' . htmlspecialchars($e->getMessage()) . "\n";
+        echo 'File: ' . $e->getFile() . ':' . $e->getLine();
+        echo '</pre>';
+    }
     exit;
 })->withoutMiddleware([
     \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class,

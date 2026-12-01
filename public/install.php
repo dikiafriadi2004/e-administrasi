@@ -40,7 +40,11 @@ if (!file_exists(BASE_PATH . '/vendor/autoload.php')) {
     exit;
 }
 
-session_start();
+// ─── Cek apakah sudah ada session aktif dari Laravel ─────────────────────────
+// Jika dijalankan dari route Laravel, session sudah dimulai
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 // ─── Helper Functions ────────────────────────────────────────────────────────
 
