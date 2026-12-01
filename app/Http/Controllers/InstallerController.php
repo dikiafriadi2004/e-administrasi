@@ -90,9 +90,26 @@ class InstallerController extends Controller
     public function runSetup(): RedirectResponse
     {
         try {
-            // Generate APP_KEY jika belum ada
-            if (empty(config('app.key'))) {
-                Artisan::call('key:generate', ['--force' => true]);
+            // Generate APP_KEY langsung ke .env via PHP murni
+            // SEBELUM Artisan dipanggil — agar enkripsi tidak crash
+            $envPath = base_path('.env');
+            $envContent = file_exists($envPath) ? file_get_contents($envPath) : '';
+            $currentKey = '';
+            if (preg_match('/^APP_KEY=(.+)$/m', $envContent, $m)) {
+                $currentKey = trim($m[1], " \t\"'");
+            }
+
+            if (empty($currentKey) || $currentKey === 'SomeRandomString') {
+                $newKey = 'base64:'.base64_encode(random_bytes(32));
+                if (preg_match('/^APP_KEY=/m', $envContent)) {
+                    $envContent = preg_replace('/^APP_KEY=.*/m', 'APP_KEY='.$newKey, $envContent);
+                } else {
+                    $envContent .= "\nAPP_KEY=".$newKey;
+                }
+                file_put_contents($envPath, $envContent);
+
+                // Reload config agar key baru terbaca
+                config(['app.key' => $newKey]);
             }
 
             Artisan::call('migrate', ['--force' => true]);
@@ -101,7 +118,12 @@ class InstallerController extends Controller
 
             // Storage link
             if (! is_link(public_path('storage'))) {
-                Artisan::call('storage:link');
+                try {
+                    Artisan::call('storage:link');
+                } catch (\Throwable) {
+                    // Buat symlink manual jika artisan gagal
+                    @symlink(storage_path('app/public'), public_path('storage'));
+                }
             }
 
             session(['setup_done' => true]);

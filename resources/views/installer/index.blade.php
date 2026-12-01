@@ -188,6 +188,9 @@ body{font-family:'Inter',sans-serif;background:#f0fdf4;min-height:100vh;display:
     <div class="card">
         <h2>Step 3 — Setup Aplikasi</h2>
         <p class="sub">Generate key, jalankan migrasi database, dan buat template surat.</p>
+        @if ($errors->has('setup'))
+            <div class="alert alert-error">⚠️ {{ $errors->first('setup') }}</div>
+        @endif
         <div class="alert alert-info">ℹ️ Proses ini akan membuat semua tabel database dan template surat bawaan. Klik tombol di bawah untuk memulai.</div>
         <ul style="margin:0 0 20px 20px;color:#374151;font-size:.9rem;line-height:2.2">
             <li>Generate APP_KEY</li>
