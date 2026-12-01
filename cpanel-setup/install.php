@@ -1,8 +1,17 @@
 <?php
 /**
- * Web Installer — Sistem Administrasi Digital Ilmu Komunikasi
+ * Web Installer — Sistem Administrasi Digital
  * Upload file ini ke: public/install.php
  * Akses via browser: https://yourdomain.com/install.php
+ *
+ * Flow 7 step (Multi-Prodi v2):
+ *  1. Requirement check
+ *  2. Database config
+ *  3. Setup (migrate, seed, key)
+ *  4. Data Prodi Pertama
+ *  5. Akun Superadmin
+ *  6. Akun Admin & Kaprodi
+ *  7. Selesai
  */
 
 define('BASE_PATH', defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__));
@@ -40,8 +49,7 @@ if (!file_exists(BASE_PATH . '/vendor/autoload.php')) {
     exit;
 }
 
-// ─── Cek apakah sudah ada session aktif dari Laravel ─────────────────────────
-// Jika dijalankan dari route Laravel, session sudah dimulai
+// ─── Session ──────────────────────────────────────────────────────────────────
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -64,7 +72,6 @@ function readEnv(string $path): array {
 function writeEnv(string $path, array $data): bool {
     $lines = [];
     foreach ($data as $key => $value) {
-        // Quote values that contain spaces or special chars
         if (preg_match('/[\s#"\'\\\\]/', $value)) {
             $value = '"' . addslashes($value) . '"';
         }
@@ -82,7 +89,6 @@ function getEnvValue(string $content, string $key): string {
 
 function setEnvValue(string $content, string $key, string $value): string {
     $escaped = addslashes($value);
-    // Quote if contains spaces
     $writeVal = (preg_match('/[\s#"\'\\\\]/', $value)) ? '"' . $escaped . '"' : $value;
     if (preg_match('/^' . preg_quote($key, '/') . '=/m', $content)) {
         return preg_replace('/^' . preg_quote($key, '/') . '=.*/m', $key . '=' . $writeVal, $content);
@@ -103,6 +109,19 @@ function testDbConnection(string $host, string $port, string $db, string $user, 
     }
 }
 
+function getDbPdo(): ?PDO {
+    $env = readEnv(ENV_PATH);
+    try {
+        $dsn = "mysql:host={$env['DB_HOST']};port={$env['DB_PORT']};dbname={$env['DB_DATABASE']};charset=utf8mb4";
+        return new PDO($dsn, $env['DB_USERNAME'], $env['DB_PASSWORD'], [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_TIMEOUT => 5,
+        ]);
+    } catch (Throwable $e) {
+        return null;
+    }
+}
+
 function runArtisan(string $command): array {
     $php = PHP_BINARY ?: 'php';
     $artisan = BASE_PATH . '/artisan';
@@ -118,15 +137,13 @@ function runArtisan(string $command): array {
         return ['ok' => true, 'output' => $output ?? '', 'method' => 'shell_exec'];
     }
 
-    // Fallback: bootstrap Laravel kernel — pastikan APP_KEY sudah ada dulu
     $envContent = file_exists(ENV_PATH) ? file_get_contents(ENV_PATH) : '';
     $appKey = '';
     if (preg_match('/^APP_KEY=(.+)$/m', $envContent, $m)) {
         $appKey = trim($m[1], " \t\"'");
     }
     if (empty($appKey) || $appKey === 'SomeRandomString') {
-        // Jangan bootstrap Laravel tanpa APP_KEY
-        return ['ok' => false, 'output' => 'exec/shell_exec tidak tersedia dan APP_KEY belum ada. Generate key manual dulu.', 'method' => 'none'];
+        return ['ok' => false, 'output' => 'exec/shell_exec tidak tersedia dan APP_KEY belum ada.', 'method' => 'none'];
     }
 
     try {
@@ -150,7 +167,6 @@ function isAlreadyInstalled(): bool {
     if (!file_exists(ENV_PATH)) return false;
     $env = readEnv(ENV_PATH);
     if (empty($env['APP_KEY'])) return false;
-    // Try to check if users table has records
     try {
         $pdo = new PDO(
             "mysql:host={$env['DB_HOST']};port={$env['DB_PORT']};dbname={$env['DB_DATABASE']};charset=utf8mb4",
@@ -172,7 +188,7 @@ $error = $_SESSION['installer_error'] ?? '';
 $success = $_SESSION['installer_success'] ?? '';
 unset($_SESSION['installer_error'], $_SESSION['installer_success']);
 
-// Handle unlink action
+// Handle unlink action (step 7 final)
 if (isset($_POST['action']) && $_POST['action'] === 'delete_installer') {
     $appUrl = '';
     if (file_exists(ENV_PATH)) {
@@ -184,18 +200,18 @@ if (isset($_POST['action']) && $_POST['action'] === 'delete_installer') {
         exit;
     } else {
         $_SESSION['installer_error'] = 'Gagal menghapus file install.php secara otomatis. Hapus manual via File Manager cPanel.';
-        header('Location: ?step=5');
+        header('Location: ?step=7');
         exit;
     }
 }
 
-// Step 2 POST — save DB config
+// ── Step 2 POST — save DB config ──────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 2) {
-    $host = trim($_POST['db_host'] ?? 'localhost');
-    $port = trim($_POST['db_port'] ?? '3306');
+    $host   = trim($_POST['db_host'] ?? 'localhost');
+    $port   = trim($_POST['db_port'] ?? '3306');
     $dbname = trim($_POST['db_database'] ?? '');
-    $user = trim($_POST['db_username'] ?? '');
-    $pass = $_POST['db_password'] ?? '';
+    $user   = trim($_POST['db_username'] ?? '');
+    $pass   = $_POST['db_password'] ?? '';
     $appUrl = rtrim(trim($_POST['app_url'] ?? ''), '/');
 
     if (!$dbname || !$user) {
@@ -211,13 +227,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 2) {
         exit;
     }
 
-    // Build/update .env
     if (file_exists(ENV_PATH)) {
         $content = file_get_contents(ENV_PATH);
     } elseif (file_exists(CPANEL_ENV_PATH)) {
         $content = file_get_contents(CPANEL_ENV_PATH);
     } else {
-        $content = "APP_NAME=\"Sistem Administrasi Digital Ilmu Komunikasi\"\nAPP_ENV=production\nAPP_KEY=\nAPP_DEBUG=false\nAPP_URL=\nLOG_CHANNEL=daily\nLOG_LEVEL=warning\nDB_CONNECTION=mysql\nDB_HOST=localhost\nDB_PORT=3306\nDB_DATABASE=\nDB_USERNAME=\nDB_PASSWORD=\nSESSION_DRIVER=database\nSESSION_LIFETIME=120\nSESSION_ENCRYPT=false\nSESSION_SECURE_COOKIE=true\nCACHE_STORE=file\nQUEUE_CONNECTION=sync\nFILESYSTEM_DISK=local\nMAIL_MAILER=smtp\nMAIL_PORT=587\nMAIL_ENCRYPTION=tls\nBROADCAST_CONNECTION=log\n";
+        $content = "APP_NAME=\"Sistem Administrasi Digital\"\nAPP_ENV=production\nAPP_KEY=\nAPP_DEBUG=false\nAPP_URL=\nLOG_CHANNEL=daily\nLOG_LEVEL=warning\nDB_CONNECTION=mysql\nDB_HOST=localhost\nDB_PORT=3306\nDB_DATABASE=\nDB_USERNAME=\nDB_PASSWORD=\nSESSION_DRIVER=database\nSESSION_LIFETIME=120\nSESSION_ENCRYPT=false\nSESSION_SECURE_COOKIE=true\nCACHE_STORE=file\nQUEUE_CONNECTION=sync\nFILESYSTEM_DISK=local\nMAIL_MAILER=smtp\nMAIL_PORT=587\nMAIL_ENCRYPTION=tls\nBROADCAST_CONNECTION=log\n";
     }
 
     $content = setEnvValue($content, 'DB_HOST', $host);
@@ -228,28 +243,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 2) {
     if ($appUrl) {
         $content = setEnvValue($content, 'APP_URL', $appUrl);
     }
-
     file_put_contents(ENV_PATH, $content);
 
-    $_SESSION['db_host'] = $host;
-    $_SESSION['db_port'] = $port;
+    $_SESSION['db_host']     = $host;
+    $_SESSION['db_port']     = $port;
     $_SESSION['db_database'] = $dbname;
     $_SESSION['db_username'] = $user;
     $_SESSION['db_password'] = $pass;
-    $_SESSION['app_url'] = $appUrl;
+    $_SESSION['app_url']     = $appUrl;
 
     header('Location: ?step=3');
     exit;
 }
 
-// Step 3 POST — run artisan commands
+// ── Step 3 POST — run artisan commands ───────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 3) {
     $logs = [];
 
     // a) Generate APP_KEY
     $keyResult = runArtisan('key:generate --force');
     if (!$keyResult['ok']) {
-        // Manual key generation
         try {
             $key = 'base64:' . base64_encode(random_bytes(32));
             $content = file_get_contents(ENV_PATH);
@@ -266,10 +279,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 3) {
     // b) Migration
     $migrateResult = runArtisan('migrate --force');
     if (!$migrateResult['ok']) {
-        // Try kernel fallback explicitly
         try {
             require_once BASE_PATH . '/vendor/autoload.php';
-            $app = require BASE_PATH . '/bootstrap/app.php';
+            $app    = require BASE_PATH . '/bootstrap/app.php';
             $kernel = $app->make(\Illuminate\Contracts\Console\Kernel::class);
             $exitCode = $kernel->call('migrate', ['--force' => true]);
             $logs[] = ['label' => 'Migrasi Database', 'ok' => $exitCode === 0, 'output' => 'Dijalankan via Laravel kernel'];
@@ -286,7 +298,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 3) {
         try {
             if (!class_exists('Illuminate\Contracts\Console\Kernel')) {
                 require_once BASE_PATH . '/vendor/autoload.php';
-                $app = require BASE_PATH . '/bootstrap/app.php';
+                $app    = require BASE_PATH . '/bootstrap/app.php';
                 $kernel = $app->make(\Illuminate\Contracts\Console\Kernel::class);
             }
             $exitCode = $kernel->call('db:seed', ['--class' => 'PengaturanSeeder', '--force' => true]);
@@ -304,7 +316,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 3) {
         try {
             if (!class_exists('Illuminate\Contracts\Console\Kernel')) {
                 require_once BASE_PATH . '/vendor/autoload.php';
-                $app = require BASE_PATH . '/bootstrap/app.php';
+                $app    = require BASE_PATH . '/bootstrap/app.php';
                 $kernel = $app->make(\Illuminate\Contracts\Console\Kernel::class);
             }
             $exitCode = $kernel->call('surat:buat-template', ['jenis' => 'semua']);
@@ -320,7 +332,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 3) {
     $storageLinkResult = runArtisan('storage:link');
     if (!$storageLinkResult['ok']) {
         $target = BASE_PATH . '/storage/app/public';
-        $link = BASE_PATH . '/public/storage';
+        $link   = BASE_PATH . '/public/storage';
         if (is_link($link)) {
             $logs[] = ['label' => 'Storage Link', 'ok' => true, 'output' => 'Symlink sudah ada'];
         } elseif (@symlink($target, $link)) {
@@ -337,8 +349,138 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 3) {
     exit;
 }
 
-// Step 4 POST — create users
+// ── Step 4 POST — simpan data prodi pertama ───────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 4) {
+    $namaProdi       = trim($_POST['nama_prodi'] ?? '');
+    $kodeProdi       = strtoupper(trim($_POST['kode_prodi'] ?? ''));
+    $namaFakultas    = trim($_POST['nama_fakultas'] ?? '');
+    $namaUniversitas = trim($_POST['nama_universitas'] ?? '');
+    $kotaProdi       = trim($_POST['kota_prodi'] ?? '');
+    $kodeInstitusi   = trim($_POST['kode_institusi'] ?? '');
+
+    $errs = [];
+    if (!$namaProdi)  $errs[] = 'Nama program studi wajib diisi.';
+    if (!$kodeProdi)  $errs[] = 'Kode program studi wajib diisi.';
+    if (strlen($kodeProdi) > 20) $errs[] = 'Kode prodi maksimal 20 karakter.';
+
+    if ($errs) {
+        $_SESSION['installer_error'] = implode('<br>', $errs);
+        header('Location: ?step=4');
+        exit;
+    }
+
+    $pdo = getDbPdo();
+    if (!$pdo) {
+        $_SESSION['installer_error'] = 'Koneksi database gagal. Kembali ke Step 2 dan periksa konfigurasi.';
+        header('Location: ?step=4');
+        exit;
+    }
+
+    // Pastikan tabel prodis sudah ada
+    try {
+        $pdo->query("SELECT 1 FROM prodis LIMIT 1");
+    } catch (PDOException $e) {
+        $_SESSION['installer_error'] = 'Tabel prodis tidak ditemukan. Pastikan migrasi berhasil di Step 3.';
+        header('Location: ?step=4');
+        exit;
+    }
+
+    // Cek kode prodi unik
+    $dup = $pdo->prepare("SELECT COUNT(*) FROM prodis WHERE kode_prodi = ?");
+    $dup->execute([$kodeProdi]);
+    if ($dup->fetchColumn() > 0) {
+        $_SESSION['installer_error'] = 'Kode prodi sudah digunakan. Gunakan kode lain.';
+        header('Location: ?step=4');
+        exit;
+    }
+
+    try {
+        $now  = date('Y-m-d H:i:s');
+        $stmt = $pdo->prepare(
+            "INSERT INTO prodis (nama_prodi, kode_prodi, nama_fakultas, nama_universitas, kota_prodi, kode_institusi, is_aktif, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)"
+        );
+        $stmt->execute([$namaProdi, $kodeProdi, $namaFakultas ?: null, $namaUniversitas ?: null, $kotaProdi ?: null, $kodeInstitusi ?: null, $now, $now]);
+        $prodiId = $pdo->lastInsertId();
+
+        $_SESSION['prodi_id']             = $prodiId;
+        $_SESSION['created_prodi_nama']   = $namaProdi;
+        $_SESSION['created_prodi_kode']   = $kodeProdi;
+
+        header('Location: ?step=5');
+        exit;
+    } catch (PDOException $e) {
+        $_SESSION['installer_error'] = 'Gagal menyimpan data prodi: ' . htmlspecialchars($e->getMessage());
+        header('Location: ?step=4');
+        exit;
+    }
+}
+
+// ── Step 5 POST — buat akun superadmin ───────────────────────────────────────
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 5) {
+    $superName  = trim($_POST['superadmin_name'] ?? '');
+    $superEmail = trim($_POST['superadmin_email'] ?? '');
+    $superPass  = $_POST['superadmin_password'] ?? '';
+    $superPass2 = $_POST['superadmin_password_confirm'] ?? '';
+
+    $errs = [];
+    if (!$superName || !$superEmail || !$superPass) $errs[] = 'Semua field akun Superadmin wajib diisi.';
+    if (!filter_var($superEmail, FILTER_VALIDATE_EMAIL))  $errs[] = 'Format email Superadmin tidak valid.';
+    if (strlen($superPass) < 8)   $errs[] = 'Password minimal 8 karakter.';
+    if ($superPass !== $superPass2) $errs[] = 'Password dan konfirmasi tidak cocok.';
+
+    if ($errs) {
+        $_SESSION['installer_error'] = implode('<br>', $errs);
+        header('Location: ?step=5');
+        exit;
+    }
+
+    $pdo = getDbPdo();
+    if (!$pdo) {
+        $_SESSION['installer_error'] = 'Koneksi database gagal.';
+        header('Location: ?step=5');
+        exit;
+    }
+
+    // Cek tabel users
+    try {
+        $pdo->query("SELECT 1 FROM users LIMIT 1");
+    } catch (PDOException $e) {
+        $_SESSION['installer_error'] = 'Tabel users tidak ditemukan. Pastikan migrasi berhasil di Step 3.';
+        header('Location: ?step=5');
+        exit;
+    }
+
+    // Cek email unik
+    $dup = $pdo->prepare("SELECT COUNT(*) FROM users WHERE email = ?");
+    $dup->execute([$superEmail]);
+    if ($dup->fetchColumn() > 0) {
+        $_SESSION['installer_error'] = 'Email sudah terdaftar, gunakan email lain.';
+        header('Location: ?step=5');
+        exit;
+    }
+
+    try {
+        $now  = date('Y-m-d H:i:s');
+        $stmt = $pdo->prepare(
+            "INSERT INTO users (name, email, password, role, prodi_id, is_active, email_verified_at, created_at, updated_at)
+             VALUES (?, ?, ?, 'superadmin', NULL, 1, ?, ?, ?)"
+        );
+        $stmt->execute([$superName, $superEmail, password_hash($superPass, PASSWORD_BCRYPT), $now, $now, $now]);
+
+        $_SESSION['created_superadmin_email'] = $superEmail;
+
+        header('Location: ?step=6');
+        exit;
+    } catch (PDOException $e) {
+        $_SESSION['installer_error'] = 'Gagal membuat akun Superadmin: ' . htmlspecialchars($e->getMessage());
+        header('Location: ?step=5');
+        exit;
+    }
+}
+
+// ── Step 6 POST — buat akun admin & kaprodi ──────────────────────────────────
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 6) {
     $adminName  = trim($_POST['admin_name'] ?? '');
     $adminEmail = trim($_POST['admin_email'] ?? '');
     $adminPass  = $_POST['admin_password'] ?? '';
@@ -349,65 +491,77 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $step === 4) {
     $kaprodiPass  = $_POST['kaprodi_password'] ?? '';
     $kaprodiPass2 = $_POST['kaprodi_password_confirm'] ?? '';
 
+    $superEmail = $_SESSION['created_superadmin_email'] ?? '';
+
     $errs = [];
-    if (!$adminName || !$adminEmail || !$adminPass) $errs[] = 'Semua field akun Admin wajib diisi.';
-    if ($adminPass !== $adminPass2) $errs[] = 'Password Admin tidak cocok.';
-    if (!$kaprodiName || !$kaprodiEmail || !$kaprodiPass) $errs[] = 'Semua field akun Kaprodi wajib diisi.';
-    if ($kaprodiPass !== $kaprodiPass2) $errs[] = 'Password Kaprodi tidak cocok.';
-    if (!filter_var($adminEmail, FILTER_VALIDATE_EMAIL)) $errs[] = 'Format email Admin tidak valid.';
+    if (!$adminName || !$adminEmail || !$adminPass)       $errs[] = 'Semua field akun Admin wajib diisi.';
+    if ($adminPass !== $adminPass2)                        $errs[] = 'Password Admin tidak cocok.';
+    if (strlen($adminPass) < 8)                            $errs[] = 'Password Admin minimal 8 karakter.';
+    if (!filter_var($adminEmail, FILTER_VALIDATE_EMAIL))   $errs[] = 'Format email Admin tidak valid.';
+    if (!$kaprodiName || !$kaprodiEmail || !$kaprodiPass)  $errs[] = 'Semua field akun Kaprodi wajib diisi.';
+    if ($kaprodiPass !== $kaprodiPass2)                    $errs[] = 'Password Kaprodi tidak cocok.';
+    if (strlen($kaprodiPass) < 8)                          $errs[] = 'Password Kaprodi minimal 8 karakter.';
     if (!filter_var($kaprodiEmail, FILTER_VALIDATE_EMAIL)) $errs[] = 'Format email Kaprodi tidak valid.';
+    if ($adminEmail === $kaprodiEmail)                     $errs[] = 'Email Admin dan Kaprodi tidak boleh sama.';
+    if ($superEmail && $adminEmail === $superEmail)        $errs[] = 'Email Admin tidak boleh sama dengan email Superadmin.';
+    if ($superEmail && $kaprodiEmail === $superEmail)      $errs[] = 'Email Kaprodi tidak boleh sama dengan email Superadmin.';
 
     if ($errs) {
         $_SESSION['installer_error'] = implode('<br>', $errs);
-        header('Location: ?step=4');
+        header('Location: ?step=6');
         exit;
     }
 
-    $env = readEnv(ENV_PATH);
-    $conn = testDbConnection($env['DB_HOST'] ?? 'localhost', $env['DB_PORT'] ?? '3306', $env['DB_DATABASE'] ?? '', $env['DB_USERNAME'] ?? '', $env['DB_PASSWORD'] ?? '');
-    if (!$conn['ok']) {
-        $_SESSION['installer_error'] = 'Koneksi database gagal: ' . htmlspecialchars($conn['error']);
-        header('Location: ?step=4');
+    $pdo = getDbPdo();
+    if (!$pdo) {
+        $_SESSION['installer_error'] = 'Koneksi database gagal.';
+        header('Location: ?step=6');
         exit;
     }
 
-    $pdo = $conn['pdo'];
+    $prodiId = $_SESSION['prodi_id'] ?? null;
+    if (!$prodiId) {
+        $_SESSION['installer_error'] = 'Data prodi tidak ditemukan. Kembali ke Step 4 dan isi ulang.';
+        header('Location: ?step=6');
+        exit;
+    }
 
-    // Check users table
+    // Cek email tidak duplikat di DB
+    foreach ([['Admin', $adminEmail], ['Kaprodi', $kaprodiEmail]] as [$role, $email]) {
+        $dup = $pdo->prepare("SELECT COUNT(*) FROM users WHERE email = ?");
+        $dup->execute([$email]);
+        if ($dup->fetchColumn() > 0) {
+            $_SESSION['installer_error'] = "Email {$role} sudah terdaftar, gunakan email lain.";
+            header('Location: ?step=6');
+            exit;
+        }
+    }
+
     try {
-        $pdo->query("SELECT 1 FROM users LIMIT 1");
-    } catch (PDOException $e) {
-        $_SESSION['installer_error'] = 'Tabel users tidak ditemukan. Pastikan migrasi berhasil di Step 3.';
-        header('Location: ?step=4');
-        exit;
-    }
+        $now  = date('Y-m-d H:i:s');
+        $stmt = $pdo->prepare(
+            "INSERT INTO users (name, email, password, role, prodi_id, is_active, email_verified_at, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)"
+        );
 
-    try {
-        $now = date('Y-m-d H:i:s');
-        $sql = "INSERT INTO users (name, email, password, role, email_verified_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)";
-        $stmt = $pdo->prepare($sql);
+        $stmt->execute([$adminName, $adminEmail, password_hash($adminPass, PASSWORD_BCRYPT), 'admin', $prodiId, $now, $now, $now]);
+        $stmt->execute([$kaprodiName, $kaprodiEmail, password_hash($kaprodiPass, PASSWORD_BCRYPT), 'kaprodi', $prodiId, $now, $now, $now]);
 
-        $adminHashedPass = password_hash($adminPass, PASSWORD_BCRYPT);
-        $stmt->execute([$adminName, $adminEmail, $adminHashedPass, 'admin', $now, $now, $now]);
-
-        $kaprodiHashedPass = password_hash($kaprodiPass, PASSWORD_BCRYPT);
-        $stmt->execute([$kaprodiName, $kaprodiEmail, $kaprodiHashedPass, 'kaprodi', $now, $now, $now]);
-
-        $_SESSION['created_admin_email'] = $adminEmail;
+        $_SESSION['created_admin_email']   = $adminEmail;
         $_SESSION['created_kaprodi_email'] = $kaprodiEmail;
 
-        header('Location: ?step=5');
+        header('Location: ?step=7');
         exit;
     } catch (PDOException $e) {
         $_SESSION['installer_error'] = 'Gagal membuat akun: ' . htmlspecialchars($e->getMessage());
-        header('Location: ?step=4');
+        header('Location: ?step=6');
         exit;
     }
 }
 
 // ─── Collected data for display ───────────────────────────────────────────────
 
-$envData = readEnv(ENV_PATH);
+$envData          = readEnv(ENV_PATH);
 $alreadyInstalled = isAlreadyInstalled();
 $confirmedReinstall = isset($_GET['confirm_reinstall']);
 
@@ -417,17 +571,17 @@ if ($step === 1) {
     $phpChecks = [
         ['label' => 'PHP versi >= 8.2', 'ok' => version_compare(PHP_VERSION, '8.2.0', '>='), 'value' => PHP_VERSION],
         ['label' => 'Extension pdo_mysql', 'ok' => extension_loaded('pdo_mysql')],
-        ['label' => 'Extension mbstring', 'ok' => extension_loaded('mbstring')],
-        ['label' => 'Extension openssl', 'ok' => extension_loaded('openssl')],
+        ['label' => 'Extension mbstring',  'ok' => extension_loaded('mbstring')],
+        ['label' => 'Extension openssl',   'ok' => extension_loaded('openssl')],
         ['label' => 'Extension tokenizer', 'ok' => extension_loaded('tokenizer')],
-        ['label' => 'Extension xml', 'ok' => extension_loaded('xml')],
-        ['label' => 'Extension ctype', 'ok' => extension_loaded('ctype')],
-        ['label' => 'Extension json', 'ok' => extension_loaded('json')],
-        ['label' => 'Extension bcmath', 'ok' => extension_loaded('bcmath')],
-        ['label' => 'Extension fileinfo', 'ok' => extension_loaded('fileinfo')],
-        ['label' => 'Folder storage/ writable', 'ok' => is_writable(BASE_PATH . '/storage')],
-        ['label' => 'Folder bootstrap/cache/ writable', 'ok' => is_writable(BASE_PATH . '/bootstrap/cache')],
-        ['label' => 'File vendor/autoload.php ada', 'ok' => file_exists(BASE_PATH . '/vendor/autoload.php')],
+        ['label' => 'Extension xml',       'ok' => extension_loaded('xml')],
+        ['label' => 'Extension ctype',     'ok' => extension_loaded('ctype')],
+        ['label' => 'Extension json',      'ok' => extension_loaded('json')],
+        ['label' => 'Extension bcmath',    'ok' => extension_loaded('bcmath')],
+        ['label' => 'Extension fileinfo',  'ok' => extension_loaded('fileinfo')],
+        ['label' => 'Folder storage/ writable',          'ok' => is_writable(BASE_PATH . '/storage')],
+        ['label' => 'Folder bootstrap/cache/ writable',  'ok' => is_writable(BASE_PATH . '/bootstrap/cache')],
+        ['label' => 'File vendor/autoload.php ada',      'ok' => file_exists(BASE_PATH . '/vendor/autoload.php')],
         ['label' => 'File .env ada', 'ok' => file_exists(ENV_PATH), 'warn_only' => true],
     ];
 }
@@ -448,14 +602,14 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 .header h1{font-size:1.5rem;color:#15803d;font-weight:700}
 .header p{color:#6b7280;font-size:.9rem;margin-top:4px}
 /* Progress */
-.progress-bar{display:flex;align-items:center;justify-content:center;margin-bottom:28px;gap:0}
+.progress-bar{display:flex;align-items:center;justify-content:center;margin-bottom:28px;gap:0;overflow-x:auto;padding-bottom:4px}
 .step-node{display:flex;flex-direction:column;align-items:center;gap:4px}
-.step-circle{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem;border:2px solid #d1d5db;background:#fff;color:#9ca3af;position:relative;z-index:1}
+.step-circle{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.8rem;border:2px solid #d1d5db;background:#fff;color:#9ca3af;position:relative;z-index:1;flex-shrink:0}
 .step-circle.active{background:#16a34a;border-color:#16a34a;color:#fff}
 .step-circle.done{background:#22c55e;border-color:#22c55e;color:#fff}
-.step-label{font-size:.7rem;color:#9ca3af;text-align:center;max-width:72px}
+.step-label{font-size:.65rem;color:#9ca3af;text-align:center;max-width:64px;white-space:nowrap}
 .step-label.active{color:#16a34a;font-weight:600}
-.step-connector{height:2px;width:40px;background:#d1d5db;margin-bottom:20px}
+.step-connector{height:2px;width:28px;background:#d1d5db;margin-bottom:20px;flex-shrink:0}
 .step-connector.done{background:#22c55e}
 /* Card */
 .card{background:#fff;border-radius:16px;box-shadow:0 4px 24px rgba(0,0,0,.08);padding:32px;margin-bottom:24px}
@@ -509,7 +663,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;b
 .info-table td:last-child{font-weight:600;color:#1e293b}
 /* Two col */
 .two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-@media(max-width:520px){.two-col{grid-template-columns:1fr}.step-connector{width:20px}.step-label{font-size:.6rem}}
+@media(max-width:520px){.two-col{grid-template-columns:1fr}.step-connector{width:14px}.step-label{font-size:.58rem}}
 hr.sep{border:none;border-top:1px solid #e5e7eb;margin:24px 0}
 </style>
 </head>
@@ -517,22 +671,23 @@ hr.sep{border:none;border-top:1px solid #e5e7eb;margin:24px 0}
 <div class="container">
   <div class="header">
     <h1>🎓 Installer Aplikasi</h1>
-    <p>Sistem Administrasi Digital Ilmu Komunikasi — USK</p>
+    <p>Sistem Administrasi Digital — Multi-Prodi v2</p>
   </div>
 
-  <!-- Progress Bar -->
+  <!-- Progress Bar (7 step) -->
   <?php
-  $steps = ['Requirement','Database','Setup','Akun','Selesai'];
+  $stepLabels = ['Requirement','Database','Setup','Data Prodi','Superadmin','Admin &amp; Kaprodi','Selesai'];
+  $totalSteps = count($stepLabels);
   echo '<div class="progress-bar">';
-  foreach ($steps as $i => $label) {
+  foreach ($stepLabels as $i => $label) {
       $num = $i + 1;
-      $nodeClass = $num < $step ? 'done' : ($num == $step ? 'active' : '');
-      $labelClass = $num == $step ? 'active' : '';
+      $nodeClass  = $num < $step ? 'done' : ($num === $step ? 'active' : '');
+      $labelClass = $num === $step ? 'active' : '';
       echo '<div class="step-node">';
       echo '<div class="step-circle ' . $nodeClass . '">' . ($num < $step ? '✓' : $num) . '</div>';
-      echo '<div class="step-label ' . $labelClass . '">' . htmlspecialchars($label) . '</div>';
+      echo '<div class="step-label ' . $labelClass . '">' . $label . '</div>';
       echo '</div>';
-      if ($num < count($steps)) {
+      if ($num < $totalSteps) {
           $connClass = $num < $step ? 'done' : '';
           echo '<div class="step-connector ' . $connClass . '"></div>';
       }
@@ -549,7 +704,7 @@ hr.sep{border:none;border-top:1px solid #e5e7eb;margin:24px 0}
   <?php endif; ?>
 
   <!-- Already installed warning -->
-  <?php if ($alreadyInstalled && !$confirmedReinstall && $step !== 5): ?>
+  <?php if ($alreadyInstalled && !$confirmedReinstall && $step !== 7): ?>
   <div class="card">
     <div class="alert alert-warning">
       ⚠️ <strong>Aplikasi tampaknya sudah terinstall.</strong><br>
@@ -560,18 +715,19 @@ hr.sep{border:none;border-top:1px solid #e5e7eb;margin:24px 0}
       <a href="<?= htmlspecialchars(rtrim($envData['APP_URL'] ?? '/', '/')) ?>/login" class="btn btn-green">Buka Halaman Login</a>
     </div>
   </div>
+
   <?php elseif ($step === 1): ?>
-  <!-- ═══════════════════════════════════════════════
+  <!-- ═══════════════════════════════════════════════════════
        STEP 1: Requirements
-  ═══════════════════════════════════════════════ -->
+  ══════════════════════════════════════════════════════ -->
   <div class="card">
     <h2>Step 1 — Cek Requirements</h2>
     <p class="sub">Memastikan server mendukung semua kebutuhan aplikasi.</p>
     <ul class="checklist">
     <?php foreach ($phpChecks as $check):
-        $isOk = $check['ok'];
+        $isOk      = $check['ok'];
         $isWarnOnly = $check['warn_only'] ?? false;
-        $cls = $isOk ? 'ok' : ($isWarnOnly ? 'warn' : 'fail');
+        $cls  = $isOk ? 'ok' : ($isWarnOnly ? 'warn' : 'fail');
         $icon = $isOk ? '✓' : ($isWarnOnly ? '⚠' : '✗');
     ?>
       <li class="<?= $cls ?>">
@@ -597,9 +753,9 @@ hr.sep{border:none;border-top:1px solid #e5e7eb;margin:24px 0}
   </div>
 
   <?php elseif ($step === 2): ?>
-  <!-- ═══════════════════════════════════════════════
+  <!-- ═══════════════════════════════════════════════════════
        STEP 2: Database Config
-  ═══════════════════════════════════════════════ -->
+  ══════════════════════════════════════════════════════ -->
   <div class="card">
     <h2>Step 2 — Konfigurasi Database</h2>
     <p class="sub">Masukkan detail koneksi database MySQL dari cPanel Anda.</p>
@@ -636,16 +792,16 @@ hr.sep{border:none;border-top:1px solid #e5e7eb;margin:24px 0}
         <small>URL lengkap subdomain Anda, tanpa garis miring di akhir</small>
       </div>
       <div class="btn-row">
-        <button type="submit" class="btn btn-green">Test Koneksi & Lanjutkan →</button>
+        <button type="submit" class="btn btn-green">Test Koneksi &amp; Lanjutkan →</button>
         <a href="?step=1" class="btn btn-outline">← Kembali</a>
       </div>
     </form>
   </div>
 
   <?php elseif ($step === 3): ?>
-  <!-- ═══════════════════════════════════════════════
+  <!-- ═══════════════════════════════════════════════════════
        STEP 3: Setup Aplikasi
-  ═══════════════════════════════════════════════ -->
+  ══════════════════════════════════════════════════════ -->
   <div class="card">
     <h2>Step 3 — Setup Aplikasi</h2>
     <p class="sub">Generate key, jalankan migrasi database, dan buat template surat.</p>
@@ -672,7 +828,7 @@ hr.sep{border:none;border-top:1px solid #e5e7eb;margin:24px 0}
       </table>
 
       <div class="btn-row">
-        <a href="?step=4<?= $confirmedReinstall ? '&confirm_reinstall=1' : '' ?>" class="btn btn-green">Lanjutkan ke Buat Akun →</a>
+        <a href="?step=4<?= $confirmedReinstall ? '&confirm_reinstall=1' : '' ?>" class="btn btn-green">Lanjutkan ke Data Prodi →</a>
         <?php if (!$allOk): ?>
         <form method="POST" action="?step=3<?= $confirmedReinstall ? '&confirm_reinstall=1' : '' ?>" style="display:inline">
           <input type="hidden" name="step" value="3">
@@ -687,7 +843,7 @@ hr.sep{border:none;border-top:1px solid #e5e7eb;margin:24px 0}
       </div>
       <ul style="margin:0 0 20px 20px;color:#374151;font-size:.9rem;line-height:2">
         <li>Generate APP_KEY untuk enkripsi</li>
-        <li>Migrasi tabel database</li>
+        <li>Migrasi tabel database (termasuk tabel prodis &amp; prodi_id)</li>
         <li>Jalankan Seeder pengaturan awal</li>
         <li>Buat template surat bawaan</li>
         <li>Setup storage link</li>
@@ -703,31 +859,130 @@ hr.sep{border:none;border-top:1px solid #e5e7eb;margin:24px 0}
   </div>
 
   <?php elseif ($step === 4): ?>
-  <!-- ═══════════════════════════════════════════════
-       STEP 4: Buat Akun
-  ═══════════════════════════════════════════════ -->
+  <!-- ═══════════════════════════════════════════════════════
+       STEP 4: Data Prodi Pertama (BARU)
+  ══════════════════════════════════════════════════════ -->
   <div class="card">
-    <h2>Step 4 — Buat Akun Pengguna</h2>
-    <p class="sub">Buat akun Admin dan Kaprodi untuk mengakses aplikasi.</p>
+    <h2>Step 4 — Data Program Studi Pertama</h2>
+    <p class="sub">Daftarkan program studi pertama. Admin dan Kaprodi di langkah berikutnya akan otomatis terkait ke prodi ini.</p>
     <form method="POST" action="?step=4<?= $confirmedReinstall ? '&confirm_reinstall=1' : '' ?>">
       <input type="hidden" name="step" value="4">
 
-      <div class="section-title">👤 Akun Admin</div>
-      <div class="form-group">
-        <label>Nama Lengkap</label>
-        <input type="text" name="admin_name" value="<?= htmlspecialchars($_POST['admin_name'] ?? '') ?>" required placeholder="Administrator">
+      <div class="two-col">
+        <div class="form-group">
+          <label>Nama Program Studi <span style="color:#dc2626">*</span></label>
+          <input type="text" name="nama_prodi" value="<?= htmlspecialchars($_POST['nama_prodi'] ?? '') ?>" required placeholder="Ilmu Komunikasi">
+        </div>
+        <div class="form-group">
+          <label>Kode Prodi <span style="color:#dc2626">*</span></label>
+          <input type="text" name="kode_prodi" value="<?= htmlspecialchars($_POST['kode_prodi'] ?? '') ?>" required placeholder="ILKOM" style="text-transform:uppercase" maxlength="20">
+          <small>Unik, maks. 20 karakter, akan diubah ke HURUF KAPITAL</small>
+        </div>
       </div>
       <div class="form-group">
-        <label>Email</label>
-        <input type="email" name="admin_email" value="<?= htmlspecialchars($_POST['admin_email'] ?? '') ?>" required placeholder="admin@domain.com">
+        <label>Nama Fakultas</label>
+        <input type="text" name="nama_fakultas" value="<?= htmlspecialchars($_POST['nama_fakultas'] ?? '') ?>" placeholder="Fakultas Ilmu Sosial dan Ilmu Politik">
+      </div>
+      <div class="form-group">
+        <label>Nama Universitas / Institusi</label>
+        <input type="text" name="nama_universitas" value="<?= htmlspecialchars($_POST['nama_universitas'] ?? '') ?>" placeholder="Universitas Syiah Kuala">
       </div>
       <div class="two-col">
         <div class="form-group">
-          <label>Password</label>
+          <label>Kota</label>
+          <input type="text" name="kota_prodi" value="<?= htmlspecialchars($_POST['kota_prodi'] ?? '') ?>" placeholder="Banda Aceh">
+        </div>
+        <div class="form-group">
+          <label>Kode Institusi / Pokok</label>
+          <input type="text" name="kode_institusi" value="<?= htmlspecialchars($_POST['kode_institusi'] ?? '') ?>" placeholder="001">
+          <small>Digunakan pada nomor surat</small>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="submit" class="btn btn-green">Simpan &amp; Lanjutkan →</button>
+        <a href="?step=3<?= isset($_GET['done']) || $setupLogs ? '&done=1' : '' ?>" class="btn btn-outline">← Kembali</a>
+      </div>
+    </form>
+  </div>
+
+  <?php elseif ($step === 5): ?>
+  <!-- ═══════════════════════════════════════════════════════
+       STEP 5: Akun Superadmin (BARU)
+  ══════════════════════════════════════════════════════ -->
+  <div class="card">
+    <h2>Step 5 — Buat Akun Superadmin</h2>
+    <p class="sub">Superadmin adalah developer/pengelola sistem. Akun ini tidak terikat ke satu prodi manapun dan dapat mengelola seluruh prodi.</p>
+    <form method="POST" action="?step=5<?= $confirmedReinstall ? '&confirm_reinstall=1' : '' ?>">
+      <input type="hidden" name="step" value="5">
+
+      <div class="form-group">
+        <label>Nama Lengkap <span style="color:#dc2626">*</span></label>
+        <input type="text" name="superadmin_name" value="<?= htmlspecialchars($_POST['superadmin_name'] ?? '') ?>" required placeholder="Administrator Sistem">
+      </div>
+      <div class="form-group">
+        <label>Email <span style="color:#dc2626">*</span></label>
+        <input type="email" name="superadmin_email" value="<?= htmlspecialchars($_POST['superadmin_email'] ?? '') ?>" required placeholder="superadmin@domain.com">
+        <small>Email ini digunakan untuk login sebagai Superadmin</small>
+      </div>
+      <div class="two-col">
+        <div class="form-group">
+          <label>Password <span style="color:#dc2626">*</span></label>
+          <input type="password" name="superadmin_password" required placeholder="Min. 8 karakter">
+        </div>
+        <div class="form-group">
+          <label>Konfirmasi Password <span style="color:#dc2626">*</span></label>
+          <input type="password" name="superadmin_password_confirm" required placeholder="Ulangi password">
+        </div>
+      </div>
+
+      <?php if (!empty($_SESSION['created_prodi_nama'])): ?>
+      <div class="alert alert-success" style="margin-top:4px">
+        ✅ Prodi terdaftar: <strong><?= htmlspecialchars($_SESSION['created_prodi_nama']) ?></strong>
+        [<?= htmlspecialchars($_SESSION['created_prodi_kode'] ?? '') ?>]
+      </div>
+      <?php endif; ?>
+
+      <div class="btn-row">
+        <button type="submit" class="btn btn-green">Buat Akun Superadmin →</button>
+        <a href="?step=4" class="btn btn-outline">← Kembali</a>
+      </div>
+    </form>
+  </div>
+
+  <?php elseif ($step === 6): ?>
+  <!-- ═══════════════════════════════════════════════════════
+       STEP 6: Akun Admin & Kaprodi
+  ══════════════════════════════════════════════════════ -->
+  <div class="card">
+    <h2>Step 6 — Buat Akun Admin &amp; Kaprodi</h2>
+    <p class="sub">Buat akun untuk Program Studi
+      <strong><?= htmlspecialchars($_SESSION['created_prodi_nama'] ?? '') ?></strong>
+      <?php if (!empty($_SESSION['created_prodi_kode'])): ?>
+      [<?= htmlspecialchars($_SESSION['created_prodi_kode']) ?>]
+      <?php endif; ?>.
+      Kedua akun ini otomatis terikat ke prodi tersebut.
+    </p>
+    <form method="POST" action="?step=6<?= $confirmedReinstall ? '&confirm_reinstall=1' : '' ?>">
+      <input type="hidden" name="step" value="6">
+
+      <div class="section-title">👤 Akun Admin</div>
+      <div class="form-group">
+        <label>Nama Lengkap <span style="color:#dc2626">*</span></label>
+        <input type="text" name="admin_name" value="<?= htmlspecialchars($_POST['admin_name'] ?? '') ?>" required placeholder="Administrator Prodi">
+      </div>
+      <div class="form-group">
+        <label>Email <span style="color:#dc2626">*</span></label>
+        <input type="email" name="admin_email" value="<?= htmlspecialchars($_POST['admin_email'] ?? '') ?>" required placeholder="admin@domain.com">
+        <small>Tidak boleh sama dengan email Superadmin atau Kaprodi</small>
+      </div>
+      <div class="two-col">
+        <div class="form-group">
+          <label>Password <span style="color:#dc2626">*</span></label>
           <input type="password" name="admin_password" required placeholder="Min. 8 karakter">
         </div>
         <div class="form-group">
-          <label>Konfirmasi Password</label>
+          <label>Konfirmasi Password <span style="color:#dc2626">*</span></label>
           <input type="password" name="admin_password_confirm" required placeholder="Ulangi password">
         </div>
       </div>
@@ -735,43 +990,46 @@ hr.sep{border:none;border-top:1px solid #e5e7eb;margin:24px 0}
       <hr class="sep">
       <div class="section-title">🎓 Akun Kaprodi</div>
       <div class="form-group">
-        <label>Nama Lengkap</label>
+        <label>Nama Lengkap <span style="color:#dc2626">*</span></label>
         <input type="text" name="kaprodi_name" value="<?= htmlspecialchars($_POST['kaprodi_name'] ?? '') ?>" required placeholder="Ketua Program Studi">
       </div>
       <div class="form-group">
-        <label>Email</label>
+        <label>Email <span style="color:#dc2626">*</span></label>
         <input type="email" name="kaprodi_email" value="<?= htmlspecialchars($_POST['kaprodi_email'] ?? '') ?>" required placeholder="kaprodi@domain.com">
+        <small>Tidak boleh sama dengan email Superadmin atau Admin</small>
       </div>
       <div class="two-col">
         <div class="form-group">
-          <label>Password</label>
+          <label>Password <span style="color:#dc2626">*</span></label>
           <input type="password" name="kaprodi_password" required placeholder="Min. 8 karakter">
         </div>
         <div class="form-group">
-          <label>Konfirmasi Password</label>
+          <label>Konfirmasi Password <span style="color:#dc2626">*</span></label>
           <input type="password" name="kaprodi_password_confirm" required placeholder="Ulangi password">
         </div>
       </div>
 
       <div class="btn-row">
-        <button type="submit" class="btn btn-green">Buat Akun & Selesai →</button>
-        <a href="?step=3<?= isset($_GET['done']) ? '&done=1' : '' ?>" class="btn btn-outline">← Kembali</a>
+        <button type="submit" class="btn btn-green">Buat Akun &amp; Selesai →</button>
+        <a href="?step=5" class="btn btn-outline">← Kembali</a>
       </div>
     </form>
   </div>
 
-  <?php elseif ($step === 5): ?>
-  <!-- ═══════════════════════════════════════════════
-       STEP 5: Selesai
-  ═══════════════════════════════════════════════ -->
+  <?php elseif ($step === 7): ?>
+  <!-- ═══════════════════════════════════════════════════════
+       STEP 7: Selesai
+  ══════════════════════════════════════════════════════ -->
   <div class="card" style="text-align:center">
     <div class="success-icon">🎉</div>
     <h2 style="color:#16a34a;font-size:1.5rem">Instalasi Berhasil!</h2>
-    <p class="sub" style="margin-top:8px">Aplikasi siap digunakan.</p>
+    <p class="sub" style="margin-top:8px">Aplikasi siap digunakan. Semua prodi, akun, dan konfigurasi sudah tersimpan.</p>
 
     <?php $appUrl = rtrim($envData['APP_URL'] ?? '', '/'); ?>
     <table class="info-table" style="text-align:left">
       <tr><td>URL Aplikasi</td><td><a href="<?= htmlspecialchars($appUrl) ?>" target="_blank"><?= htmlspecialchars($appUrl) ?></a></td></tr>
+      <tr><td>Prodi Pertama</td><td><?= htmlspecialchars($_SESSION['created_prodi_nama'] ?? '-') ?> [<?= htmlspecialchars($_SESSION['created_prodi_kode'] ?? '') ?>]</td></tr>
+      <tr><td>Email Superadmin</td><td><?= htmlspecialchars($_SESSION['created_superadmin_email'] ?? '-') ?></td></tr>
       <tr><td>Email Admin</td><td><?= htmlspecialchars($_SESSION['created_admin_email'] ?? '-') ?></td></tr>
       <tr><td>Email Kaprodi</td><td><?= htmlspecialchars($_SESSION['created_kaprodi_email'] ?? '-') ?></td></tr>
     </table>
@@ -791,10 +1049,10 @@ hr.sep{border:none;border-top:1px solid #e5e7eb;margin:24px 0}
       <a href="<?= htmlspecialchars($appUrl . '/login') ?>" class="btn btn-green">Buka Halaman Login</a>
     </div>
     <?php else: ?>
-    <form method="POST" action="?step=5">
+    <form method="POST" action="?step=7">
       <input type="hidden" name="action" value="delete_installer">
       <div class="btn-row" style="justify-content:center">
-        <button type="submit" class="btn btn-red" onclick="return confirm('File install.php akan dihapus dan Anda akan diarahkan ke halaman login. Lanjutkan?')">🗑️ Hapus Installer & Buka Login</button>
+        <button type="submit" class="btn btn-red" onclick="return confirm('File install.php akan dihapus dan Anda akan diarahkan ke halaman login. Lanjutkan?')">🗑️ Hapus Installer &amp; Buka Login</button>
         <a href="<?= htmlspecialchars($appUrl . '/login') ?>" class="btn btn-outline">Buka Login (tanpa hapus)</a>
       </div>
     </form>
@@ -802,7 +1060,7 @@ hr.sep{border:none;border-top:1px solid #e5e7eb;margin:24px 0}
   </div>
   <?php endif; ?>
 
-  <p style="text-align:center;color:#9ca3af;font-size:.78rem;margin-top:8px">Installer v1.0 — Sistem Administrasi Digital Ilmu Komunikasi USK</p>
+  <p style="text-align:center;color:#9ca3af;font-size:.78rem;margin-top:8px">Installer v2.0 — Sistem Administrasi Digital Multi-Prodi</p>
 </div>
 </body>
 </html>
