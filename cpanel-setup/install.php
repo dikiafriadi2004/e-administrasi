@@ -5,9 +5,9 @@
  * Akses via browser: https://yourdomain.com/install.php
  */
 
-define('BASE_PATH', dirname(__DIR__));
-define('ENV_PATH', BASE_PATH . '/.env');
-define('CPANEL_ENV_PATH', BASE_PATH . '/cpanel-setup/.env.cpanel');
+define('BASE_PATH', defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__));
+define('ENV_PATH', defined('ENV_PATH') ? ENV_PATH : BASE_PATH . '/.env');
+define('CPANEL_ENV_PATH', defined('CPANEL_ENV_PATH') ? CPANEL_ENV_PATH : BASE_PATH . '/cpanel-setup/.env.cpanel');
 
 // ─── Cek vendor/ sebelum apapun ──────────────────────────────────────────────
 if (!file_exists(BASE_PATH . '/vendor/autoload.php')) {
