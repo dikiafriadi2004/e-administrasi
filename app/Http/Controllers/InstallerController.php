@@ -214,7 +214,15 @@ class InstallerController extends Controller
     // Step 6 — Buat akun Admin & Kaprodi
     public function storeAkun(Request $request): RedirectResponse
     {
-        $prodiId = session('installer_prodi_id');
+        // Ambil prodi_id dari database langsung — tidak pakai session
+        // agar tidak error jika session expire
+        $prodi = Prodi::latest()->first();
+        $prodiId = $prodi?->id;
+
+        if (! $prodiId) {
+            return redirect()->route('installer.index', ['step' => 4])
+                ->withErrors(['prodi' => 'Data prodi tidak ditemukan. Silakan ulangi Step 4.']);
+        }
 
         $request->validate([
             'admin_nama'           => ['required', 'string', 'max:255'],
