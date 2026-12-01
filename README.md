@@ -69,6 +69,46 @@ Docker Compose menjalankan: `app` (PHP-FPM), `nginx`, `mysql`, dan `redis`.
 
 ---
 
+## Deploy ke cPanel (Shared Hosting)
+
+Untuk klien yang menggunakan shared hosting cPanel **tanpa SSH, tanpa terminal, tanpa Docker**. Semua setup dilakukan lewat browser dan File Manager cPanel.
+
+**Prasyarat di sisi hosting:**
+- PHP 8.2 atau lebih baru
+- MySQL tersedia di cPanel
+- Subdomain sudah disiapkan
+- Tidak perlu Redis (konfigurasi otomatis menggunakan file/database)
+
+**File-file deployment tersedia di folder `cpanel-setup/`:**
+
+| File | Fungsi |
+|---|---|
+| `public_html_index.php` | Adapter untuk meneruskan request dari `public_html/` ke folder Laravel |
+| `public_html_htaccess` | File `.htaccess` untuk URL rewriting di `public_html/` |
+| `.env.cpanel` | Template konfigurasi environment untuk hosting cPanel |
+| `install.php` | Web installer berbasis browser (multi-step, tanpa CLI) |
+| `PANDUAN-CPANEL.md` | Panduan lengkap langkah demi langkah dalam Bahasa Indonesia |
+
+**Langkah singkat:**
+
+```bash
+# Pastikan vendor/ ada sebelum dikemas
+composer install --no-dev --optimize-autoloader
+npm run build
+# Lalu zip seluruh folder termasuk vendor/
+```
+
+1. Upload ZIP project (dengan `vendor/`) ke hosting via File Manager cPanel
+2. Copy `cpanel-setup/public_html_index.php` → `public_html/index.php`
+3. Copy `cpanel-setup/public_html_htaccess` → `public_html/.htaccess`
+4. Copy `cpanel-setup/.env.cpanel` → `e-administrasi/.env`, isi DB_* dan APP_URL
+5. Copy `cpanel-setup/install.php` → `e-administrasi/public/install.php`
+6. Akses `https://subdomain.domain.com/install.php` di browser dan ikuti wizard
+
+> Lihat `cpanel-setup/PANDUAN-CPANEL.md` untuk panduan lengkap dengan screenshot dan troubleshooting.
+
+---
+
 ## Login Pertama Setelah Install
 
 Gunakan kredensial yang dimasukkan saat `aplikasi:install` berjalan.
