@@ -11,8 +11,7 @@ Aplikasi manajemen administrasi akademik Program Studi Ilmu Komunikasi, Universi
 | PHP | 8.4 |
 | Laravel | 12 |
 | Database | MySQL 8 |
-| Cache / Queue | Redis |
-| Containerisasi | Docker + Docker Compose |
+| Cache / Session | File / Database |
 | Frontend | Tailwind CSS, Alpine.js, Vite |
 
 ---
@@ -51,25 +50,7 @@ Setelah selesai, akses aplikasi di `http://localhost:8000` (atau port dev server
 
 ---
 
-## Deploy Production dengan Docker
-
-```bash
-# 1. Salin dan sesuaikan .env untuk production
-cp .env.example .env
-# Set APP_ENV=production, APP_DEBUG=false, DB_*, REDIS_*, dll.
-
-# 2. Jalankan semua service
-docker compose up -d
-
-# 3. Jalankan installer di dalam container
-docker compose exec app php artisan aplikasi:install
-```
-
-Docker Compose menjalankan: `app` (PHP-FPM), `nginx`, `mysql`, dan `redis`.
-
----
-
-## Deploy ke cPanel (Shared Hosting)
+## Deploy ke Hosting (Plesk / cPanel)
 
 Untuk klien yang menggunakan shared hosting cPanel **tanpa SSH, tanpa terminal, tanpa Docker**. Semua setup dilakukan lewat browser dan File Manager cPanel.
 
