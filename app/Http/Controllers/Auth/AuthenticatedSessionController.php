@@ -33,9 +33,10 @@ class AuthenticatedSessionController extends Controller
         $user = Auth::user();
 
         $route = match ($user->role) {
-            'admin' => 'admin.dashboard',
-            'kaprodi' => 'kaprodi.dashboard',
-            default => 'mahasiswa.dashboard',
+            'superadmin' => 'superadmin.dashboard',
+            'admin'      => 'admin.dashboard',
+            'kaprodi'    => 'kaprodi.dashboard',
+            default      => 'mahasiswa.dashboard',
         };
 
         return redirect()->intended(route($route));
