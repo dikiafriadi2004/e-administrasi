@@ -7,7 +7,7 @@ use Illuminate\Database\Seeder;
 
 class PengaturanSeeder extends Seeder
 {
-    public function run(): void
+    public function run(?int $prodiId = null): void
     {
         $defaults = [
             // Identitas Institusi
@@ -40,8 +40,8 @@ class PengaturanSeeder extends Seeder
 
         foreach ($defaults as $item) {
             Pengaturan::firstOrCreate(
-                ['key' => $item['key']],
-                ['value' => $item['value'], 'label' => $item['label'], 'grup' => $item['grup']]
+                ['key' => $item['key'], 'prodi_id' => $prodiId],
+                ['value' => $item['value'], 'label' => $item['label'], 'grup' => $item['grup'], 'prodi_id' => $prodiId]
             );
         }
     }

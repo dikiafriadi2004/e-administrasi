@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Superadmin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Prodi;
+use Database\Seeders\PengaturanSeeder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -42,7 +43,10 @@ class ProdiController extends Controller
 
         $data['is_aktif'] = $request->boolean('is_aktif', true);
 
-        Prodi::create($data);
+        $prodi = Prodi::create($data);
+
+        // Seed pengaturan default untuk prodi baru
+        (new PengaturanSeeder())->run($prodi->id);
 
         return redirect()->route('superadmin.prodis.index')
             ->with('success', 'Program studi berhasil ditambahkan.');

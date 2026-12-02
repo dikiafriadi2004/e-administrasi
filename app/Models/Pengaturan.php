@@ -44,11 +44,14 @@ class Pengaturan extends Model
      */
     public static function nilai(string $key, mixed $default = null): mixed
     {
-        $prodiId = auth()->check() ? auth()->user()->prodi_id : null;
+        $prodiId  = auth()->check() ? auth()->user()->prodi_id : null;
         $cacheKey = "pengaturan.{$key}" . ($prodiId ? ".{$prodiId}" : '');
 
-        return Cache::remember($cacheKey, 3600, function () use ($key, $default) {
-            $record = static::find($key);
+        return Cache::remember($cacheKey, 3600, function () use ($key, $default, $prodiId) {
+            $record = static::withoutGlobalScopes()
+                ->where('key', $key)
+                ->where('prodi_id', $prodiId ?? 1)
+                ->first();
 
             return $record?->value ?? $default;
         });
@@ -59,14 +62,14 @@ class Pengaturan extends Model
      */
     public static function set(string $key, ?string $value): void
     {
-        static::updateOrCreate(
-            ['key' => $key],
+        $prodiId = auth()->check() ? auth()->user()->prodi_id : 1;
+
+        static::withoutGlobalScopes()->updateOrCreate(
+            ['key' => $key, 'prodi_id' => $prodiId],
             ['value' => $value]
         );
 
-        $prodiId  = auth()->check() ? auth()->user()->prodi_id : null;
-        $cacheKey = "pengaturan.{$key}" . ($prodiId ? ".{$prodiId}" : '');
-        Cache::forget($cacheKey);
+        Cache::forget("pengaturan.{$key}.{$prodiId}");
     }
 
     /**
