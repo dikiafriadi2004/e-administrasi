@@ -19,25 +19,31 @@ class PengaturanController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
-        $allowedKeys = Pengaturan::pluck('key')->toArray();
+        $prodiId = auth()->user()->prodi_id;
+
+        $allowedKeys = Pengaturan::withoutGlobalScopes()
+            ->where('prodi_id', $prodiId)
+            ->pluck('key')
+            ->toArray();
 
         $rules = [];
         foreach ($allowedKeys as $key) {
             $rules[$key] = ['nullable', 'string', 'max:1000'];
         }
-        // Hanya validasi key yang dikenal — tolak key asing sejak awal.
         $request->validate($rules);
 
         $data = $request->only($allowedKeys);
 
         foreach ($data as $key => $value) {
-            // Hanya update key yang sudah ada di DB (keamanan — jangan bisa inject key sembarangan)
-            if (Pengaturan::where('key', $key)->exists()) {
+            // Hanya update key milik prodi yang sedang login
+            if (Pengaturan::withoutGlobalScopes()
+                ->where('key', $key)
+                ->where('prodi_id', $prodiId)
+                ->exists()) {
                 Pengaturan::set($key, $value ?: null);
             }
         }
 
-        // Invalidasi semua cache pengaturan
         Pengaturan::flushCache();
 
         return redirect()->route('admin.pengaturan.index')

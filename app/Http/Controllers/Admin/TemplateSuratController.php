@@ -79,7 +79,7 @@ class TemplateSuratController extends Controller
             'template_file.max' => 'Ukuran file maksimal 5 MB',
         ]);
 
-        // Hapus semua file template lama dari disk
+        // Hapus semua file template lama dari disk untuk prodi ini
         $templateLama = TemplateSurat::where('jenis_surat', $jenis)->get();
         foreach ($templateLama as $lama) {
             if ($lama->path_file && Storage::disk('private')->exists($lama->path_file)) {
@@ -87,11 +87,12 @@ class TemplateSuratController extends Controller
             }
         }
 
-        // Hapus semua record lama dari DB (bukan hanya nonaktifkan)
+        // Hapus semua record lama dari DB untuk prodi ini
         TemplateSurat::where('jenis_surat', $jenis)->delete();
 
-        // Simpan file baru — selalu pakai nama tetap (tidak ditambah versi)
-        $filename = "{$jenis}_v1.docx";
+        // Simpan file baru — nama file unik per prodi agar tidak tumpang tindih
+        $prodiId = auth()->user()->prodi_id ?? 1;
+        $filename = "{$jenis}_prodi{$prodiId}_v1.docx";
         $path = $request->file('template_file')->storeAs('templates', $filename, 'private');
 
         TemplateSurat::create([
