@@ -79,7 +79,7 @@ class DashboardController extends Controller
             ->exists();
 
         return view('admin.dashboard', [
-            'totalMahasiswaAktif' => User::where('role', 'mahasiswa')->where('is_active', true)->count(),
+            'totalMahasiswaAktif' => User::where('role', 'mahasiswa')->where('is_active', true)->where('prodi_id', auth()->user()->prodi_id)->count(),
             'totalDosen' => Dosen::count(),
             'antrianJudul' => $antrianJudul,
             'suratMasuk' => $suratMasuk,
