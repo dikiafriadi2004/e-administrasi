@@ -225,33 +225,46 @@ class InstallerController extends Controller
         }
 
         $request->validate([
-            'admin_nama'           => ['required', 'string', 'max:255'],
-            'admin_email'          => ['required', 'email', 'unique:users,email'],
-            'admin_password'       => ['required', 'string', 'min:8', 'confirmed'],
-            'kaprodi_nama'         => ['required', 'string', 'max:255'],
-            'kaprodi_email'        => ['required', 'email', 'unique:users,email', 'different:admin_email'],
-            'kaprodi_password'     => ['required', 'string', 'min:8', 'confirmed'],
+            'admin_nama'       => ['required', 'string', 'max:255'],
+            'admin_email'      => ['required', 'email', 'unique:users,email'],
+            'admin_password'   => ['required', 'string', 'min:8', 'confirmed'],
+            'kaprodi_nama'     => ['required', 'string', 'max:255'],
+            'kaprodi_email'    => ['required', 'email', 'unique:users,email', 'different:admin_email'],
+            'kaprodi_password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'admin_email.unique'    => 'Email admin sudah digunakan. Gunakan email lain.',
+            'kaprodi_email.unique'  => 'Email kaprodi sudah digunakan. Gunakan email lain.',
+            'kaprodi_email.different' => 'Email kaprodi tidak boleh sama dengan email admin.',
+            'admin_password.confirmed'   => 'Konfirmasi password admin tidak cocok.',
+            'kaprodi_password.confirmed' => 'Konfirmasi password kaprodi tidak cocok.',
         ]);
 
-        User::create([
-            'name'              => $request->admin_nama,
-            'email'             => $request->admin_email,
-            'password'          => Hash::make($request->admin_password),
-            'role'              => 'admin',
-            'prodi_id'          => $prodiId,
-            'is_active'         => true,
-            'email_verified_at' => now(),
-        ]);
+        try {
+            User::create([
+                'name'              => $request->admin_nama,
+                'email'             => $request->admin_email,
+                'password'          => Hash::make($request->admin_password),
+                'role'              => 'admin',
+                'prodi_id'          => $prodiId,
+                'is_active'         => true,
+                'email_verified_at' => now(),
+            ]);
 
-        User::create([
-            'name'              => $request->kaprodi_nama,
-            'email'             => $request->kaprodi_email,
-            'password'          => Hash::make($request->kaprodi_password),
-            'role'              => 'kaprodi',
-            'prodi_id'          => $prodiId,
-            'is_active'         => true,
-            'email_verified_at' => now(),
-        ]);
+            User::create([
+                'name'              => $request->kaprodi_nama,
+                'email'             => $request->kaprodi_email,
+                'password'          => Hash::make($request->kaprodi_password),
+                'role'              => 'kaprodi',
+                'prodi_id'          => $prodiId,
+                'is_active'         => true,
+                'email_verified_at' => now(),
+            ]);
+        } catch (\Throwable $e) {
+            return redirect()
+                ->route('installer.index', ['step' => 6])
+                ->withErrors(['admin_email' => 'Gagal membuat akun: '.$e->getMessage()])
+                ->withInput();
+        }
 
         session([
             'installer_admin_email'   => $request->admin_email,

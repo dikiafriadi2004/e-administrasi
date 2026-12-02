@@ -287,6 +287,13 @@ body{font-family:'Inter',sans-serif;background:#f0fdf4;min-height:100vh;display:
     <div class="card">
         <h2>Step 6 — Buat Akun Admin & Kaprodi</h2>
         <p class="sub">Akun ini akan di-assign ke prodi yang sudah dibuat di Step 4.</p>
+        @if ($errors->has('admin_email') || $errors->has('kaprodi_email'))
+            <div class="alert alert-error">
+                @foreach ($errors->all() as $error)
+                    <div>⚠️ {{ $error }}</div>
+                @endforeach
+            </div>
+        @endif
         <form method="POST" action="{{ route('installer.akun') }}">
             @csrf
             <div class="section-title">👤 Akun Administrator</div>
