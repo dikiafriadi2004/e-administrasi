@@ -162,7 +162,10 @@ class InstallerController extends Controller
                 'is_aktif'         => true,
             ]);
 
-            // Simpan juga ke pengaturan agar langsung tampil
+            // Seed pengaturan default dulu
+            (new \Database\Seeders\PengaturanSeeder())->run($prodi->id);
+
+            // Update nilai pengaturan dari data yang diinput
             $map = [
                 'nama_prodi'       => $request->nama_prodi,
                 'nama_fakultas'    => $request->nama_fakultas ?? '',
@@ -174,10 +177,8 @@ class InstallerController extends Controller
             foreach ($map as $key => $value) {
                 DB::table('pengaturan')
                     ->where('key', $key)
-                    ->where(function ($q) use ($prodi) {
-                        $q->whereNull('prodi_id')->orWhere('prodi_id', $prodi->id);
-                    })
-                    ->update(['value' => $value, 'prodi_id' => $prodi->id]);
+                    ->where('prodi_id', $prodi->id)
+                    ->update(['value' => $value]);
             }
 
             session(['installer_prodi_id' => $prodi->id]);

@@ -45,8 +45,24 @@ class ProdiController extends Controller
 
         $prodi = Prodi::create($data);
 
-        // Seed pengaturan default untuk prodi baru
+        // Seed pengaturan default lalu isi nilai dari form
         (new PengaturanSeeder())->run($prodi->id);
+
+        $pengaturanMap = [
+            'nama_prodi'       => $request->nama_prodi,
+            'nama_fakultas'    => $request->nama_fakultas ?? '',
+            'nama_universitas' => $request->nama_universitas ?? '',
+            'kota_prodi'       => $request->kota_prodi ?? '',
+            'kode_prodi'       => $request->kode_prodi,
+            'kode_institusi'   => $request->kode_institusi ?? '',
+            'alamat_prodi'     => $request->alamat_prodi ?? '',
+        ];
+        foreach ($pengaturanMap as $key => $value) {
+            \Illuminate\Support\Facades\DB::table('pengaturan')
+                ->where('key', $key)
+                ->where('prodi_id', $prodi->id)
+                ->update(['value' => $value]);
+        }
 
         return redirect()->route('superadmin.prodis.index')
             ->with('success', 'Program studi berhasil ditambahkan.');
