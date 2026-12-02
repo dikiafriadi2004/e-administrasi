@@ -271,6 +271,16 @@ class InstallerController extends Controller
             'installer_kaprodi_email' => $request->kaprodi_email,
         ]);
 
+        // Hapus semua session lama agar tidak ada konflik CSRF setelah install
+        $sessionPath = storage_path('framework/sessions');
+        if (is_dir($sessionPath)) {
+            foreach (glob($sessionPath.'/*') as $file) {
+                if (is_file($file)) {
+                    @unlink($file);
+                }
+            }
+        }
+
         return redirect()->route('installer.index', ['step' => 7]);
     }
 
