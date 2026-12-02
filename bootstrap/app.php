@@ -36,9 +36,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'installer',
         ]);
 
-        // Global rate limit — 120 request/menit per IP
-        // Gunakan file-based throttle agar tidak crash jika Redis belum ada
-        $middleware->throttleWithRedis('120,1');
+        // Note: Global rate limiting dihapus — cukup pakai per-route throttle
+        // yang sudah ada di routes/auth.php untuk login, forgot-password, dll
 
         if ($proxies = env('TRUSTED_PROXIES')) {
             $middleware->trustProxies(at: $proxies === '*' ? '*' : explode(',', $proxies));
