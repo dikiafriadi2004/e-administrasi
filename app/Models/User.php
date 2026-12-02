@@ -18,6 +18,11 @@ class User extends Authenticatable
     /**
      * The attributes that are mass assignable.
      *
+     * CATATAN KEAMANAN: 'role' dan 'prodi_id' disengaja ada di sini
+     * karena semua kode yang membuat User sudah hardcode nilainya secara
+     * eksplisit (tidak pernah dari $request->all() atau input user bebas).
+     * Pastikan TIDAK ADA controller yang melakukan User::create($request->all()).
+     *
      * @var list<string>
      */
     protected $fillable = [
@@ -28,6 +33,7 @@ class User extends Authenticatable
         'is_active',
         'password_changed_at',
         'prodi_id',
+        'email_verified_at',
     ];
 
     /**
