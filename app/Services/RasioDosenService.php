@@ -139,18 +139,41 @@ class RasioDosenService
         $tahunMulai = self::tahunMulaiDari($ta);
         $tahunAkhir = $tahunMulai + 1;
 
-        // ── Bimbingan: semua yang masih aktif (lintas tahun akademik) ──────────
-        // Judul dianggap masih aktif selama belum ditolak — tidak ada status
-        // "selesai" pada pengajuan_judul (selesai ditandai lewat sidang selesai).
+        // ── Bimbingan SELESAI: mahasiswa sudah sidang selesai ──────────
+        $selesai1 = PengajuanJudul::whereNotIn('status', ['ditolak'])
+            ->whereNotNull('dosen_pembimbing_id')
+            ->whereHas('mahasiswa.pengajuanSurat', function($q) {
+                $q->where('jenis_surat', 'sidang_skripsi')->where('status', 'selesai');
+            })
+            ->groupBy('dosen_pembimbing_id')
+            ->select('dosen_pembimbing_id as dosen_id', DB::raw('COUNT(DISTINCT mahasiswa_id) as agg'))
+            ->pluck('agg', 'dosen_id');
+
+        $selesai2 = PengajuanJudul::whereNotIn('status', ['ditolak'])
+            ->whereNotNull('dosen_pembimbing_2_id')
+            ->whereHas('mahasiswa.pengajuanSurat', function($q) {
+                $q->where('jenis_surat', 'sidang_skripsi')->where('status', 'selesai');
+            })
+            ->groupBy('dosen_pembimbing_2_id')
+            ->select('dosen_pembimbing_2_id as dosen_id', DB::raw('COUNT(DISTINCT mahasiswa_id) as agg'))
+            ->pluck('agg', 'dosen_id');
+
+        // ── Bimbingan AKTIF: mahasiswa belum ada sidang selesai ──────────
         // Filter bulan TIDAK diterapkan pada bimbingan — ini proses berkelanjutan.
         $bimbingan1 = PengajuanJudul::whereNotIn('status', ['ditolak'])
             ->whereNotNull('dosen_pembimbing_id')
+            ->whereDoesntHave('mahasiswa.pengajuanSurat', function($q) {
+                $q->where('jenis_surat', 'sidang_skripsi')->where('status', 'selesai');
+            })
             ->groupBy('dosen_pembimbing_id')
             ->select('dosen_pembimbing_id as dosen_id', DB::raw('COUNT(DISTINCT mahasiswa_id) as agg'))
             ->pluck('agg', 'dosen_id');
 
         $bimbingan2 = PengajuanJudul::whereNotIn('status', ['ditolak'])
             ->whereNotNull('dosen_pembimbing_2_id')
+            ->whereDoesntHave('mahasiswa.pengajuanSurat', function($q) {
+                $q->where('jenis_surat', 'sidang_skripsi')->where('status', 'selesai');
+            })
             ->groupBy('dosen_pembimbing_2_id')
             ->select('dosen_pembimbing_2_id as dosen_id', DB::raw('COUNT(DISTINCT mahasiswa_id) as agg'))
             ->pluck('agg', 'dosen_id');
@@ -188,9 +211,13 @@ class RasioDosenService
             ->select('dosen_penguji_2_id as dosen_id', DB::raw('COUNT(DISTINCT mahasiswa_id) as agg'))
             ->pluck('agg', 'dosen_id');
 
-        return Dosen::orderBy('nama')->get()->each(function ($d) use ($bimbingan1, $bimbingan2, $penguji1, $penguji2): void {
-            // Bimbingan aktif: pembimbing 1 + pembimbing 2 lintas tahun
-            $d->jumlah_bimbingan = (int) ($bimbingan1[$d->id] ?? 0) + (int) ($bimbingan2[$d->id] ?? 0);
+        return Dosen::orderBy('nama')->get()->each(function ($d) use ($bimbingan1, $bimbingan2, $selesai1, $selesai2, $penguji1, $penguji2): void {
+            // Bimbingan aktif: mahasiswa belum sidang selesai (pembimbing 1 + 2)
+            $d->bimbingan_aktif   = (int) ($bimbingan1[$d->id] ?? 0) + (int) ($bimbingan2[$d->id] ?? 0);
+            // Bimbingan selesai: mahasiswa sudah sidang selesai (pembimbing 1 + 2)
+            $d->bimbingan_selesai = (int) ($selesai1[$d->id] ?? 0) + (int) ($selesai2[$d->id] ?? 0);
+            // Total = aktif + selesai (alias jumlah_bimbingan agar kompatibel dengan sort)
+            $d->jumlah_bimbingan  = $d->bimbingan_aktif + $d->bimbingan_selesai;
 
             // Pengujian per tahun akademik berjalan (atau per bulan)
             $d->jumlah_penguji_1 = (int) ($penguji1[$d->id] ?? 0);
