@@ -7,6 +7,7 @@ use App\Models\Dosen;
 use App\Models\PengajuanJudul;
 use App\Models\PengajuanSurat;
 use App\Services\RasioDosenService;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 
@@ -50,9 +51,16 @@ class DashboardController extends Controller
             $tahunDipilih = $tahunAktif;
         }
 
-        $cacheKey = "rasio_dosen_{$tahunDipilih}";
-        $rasio = Cache::remember($cacheKey, 60, fn () => $this->rasioService->getRingkasanRasio($tahunDipilih));
+        $bulan = request()->filled('bulan') ? (int) request('bulan') : null;
+        if ($bulan !== null && ($bulan < 1 || $bulan > 12)) {
+            $bulan = null;
+        }
 
-        return view('kaprodi.dashboard-rasio', compact('rasio', 'tahunDipilih', 'tahunAktif', 'tahunTersedia'));
+        $namaBulan = $bulan ? Carbon::createFromDate(null, $bulan, 1)->locale('id')->isoFormat('MMMM') : null;
+
+        $cacheKey = "rasio_dosen_{$tahunDipilih}_bulan_{$bulan}";
+        $rasio = Cache::remember($cacheKey, 60, fn () => $this->rasioService->getRingkasanRasio($tahunDipilih, $bulan));
+
+        return view('kaprodi.dashboard-rasio', compact('rasio', 'tahunDipilih', 'tahunAktif', 'tahunTersedia', 'bulan', 'namaBulan'));
     }
 }

@@ -87,13 +87,15 @@ class RasioDosenService
      * @param  string  $konteks  'pembimbing' | 'penguji'
      * @param  int|null  $excludeDosenId  exclude dosen tertentu
      * @param  string|null  $tahunAkademik  "2025/2026" — null = aktif dari Pengaturan
+     * @param  int|null  $bulan  1–12, null = seluruh tahun akademik
      */
     public function getDaftarDosenTerurut(
         string $konteks = 'pembimbing',
         ?int $excludeDosenId = null,
-        ?string $tahunAkademik = null
+        ?string $tahunAkademik = null,
+        ?int $bulan = null
     ): Collection {
-        $dosen = $this->getDosenDenganBeban($tahunAkademik);
+        $dosen = $this->getDosenDenganBeban($tahunAkademik, $bulan);
 
         if ($excludeDosenId) {
             $dosen = $dosen->filter(fn ($d) => $d->id !== $excludeDosenId);
@@ -109,11 +111,12 @@ class RasioDosenService
      * Hitungan berdasarkan mahasiswa UNIK per tahun akademik.
      *
      * @param  string|null  $tahunAkademik  null = tahun aktif dari Pengaturan
+     * @param  int|null  $bulan  1–12, null = seluruh tahun akademik
      * @return Collection<int, Dosen>
      */
-    public function getRingkasanRasio(?string $tahunAkademik = null): Collection
+    public function getRingkasanRasio(?string $tahunAkademik = null, ?int $bulan = null): Collection
     {
-        return $this->getDosenDenganBeban($tahunAkademik)->sortBy('nama')->values();
+        return $this->getDosenDenganBeban($tahunAkademik, $bulan)->sortBy('nama')->values();
     }
 
     /**
@@ -122,24 +125,24 @@ class RasioDosenService
      *
      * STRATEGI (Opsi A):
      * - Bimbingan  → dihitung dari semua pengajuan judul yang MASIH AKTIF
-     *                (status bukan ditolak), TANPA filter tahun akademik.
-     *                Mahasiswa yang mengajukan judul 2026 tapi sidang 2028
-     *                tetap terhitung di beban dosen pembimbingnya sampai
-     *                pengajuan judulnya berstatus selesai.
-     * - Pengujian  → dihitung per TAHUN AKADEMIK karena pengujian adalah
-     *                event satu kali (seminar / sidang), bukan bimbingan
-     *                berkelanjutan.
+     *                (status bukan ditolak), TANPA filter tahun/bulan.
+     *                Bimbingan adalah proses berkelanjutan, bukan event per bulan.
+     * - Pengujian  → dihitung per TAHUN AKADEMIK (atau per bulan jika $bulan diisi)
+     *                karena pengujian adalah event satu kali (seminar / sidang).
      *
+     * @param  int|null  $bulan  1–12 untuk filter per bulan, null = seluruh tahun akademik
      * @return Collection<int, Dosen>
      */
-    private function getDosenDenganBeban(?string $tahunAkademik = null): Collection
+    private function getDosenDenganBeban(?string $tahunAkademik = null, ?int $bulan = null): Collection
     {
         $ta = $tahunAkademik ?? $this->getTahunAktif();
-        [$mulai, $akhir] = $this->rentangTahunAkademik($ta);
+        $tahunMulai = self::tahunMulaiDari($ta);
+        $tahunAkhir = $tahunMulai + 1;
 
         // ── Bimbingan: semua yang masih aktif (lintas tahun akademik) ──────────
         // Judul dianggap masih aktif selama belum ditolak — tidak ada status
         // "selesai" pada pengajuan_judul (selesai ditandai lewat sidang selesai).
+        // Filter bulan TIDAK diterapkan pada bimbingan — ini proses berkelanjutan.
         $bimbingan1 = PengajuanJudul::whereNotIn('status', ['ditolak'])
             ->whereNotNull('dosen_pembimbing_id')
             ->groupBy('dosen_pembimbing_id')
@@ -152,17 +155,35 @@ class RasioDosenService
             ->select('dosen_pembimbing_2_id as dosen_id', DB::raw('COUNT(DISTINCT mahasiswa_id) as agg'))
             ->pluck('agg', 'dosen_id');
 
-        // ── Pengujian: per tahun akademik (event satu kali) ───────────────────
-        $penguji1 = PengajuanSurat::whereNotIn('status', ['ditolak'])
-            ->whereBetween('created_at', [$mulai, $akhir])
-            ->whereNotNull('dosen_penguji_id')
+        // ── Pengujian: per tahun akademik, atau per bulan jika dipilih ────────
+        // Bulan 8–12 masuk tahun pertama, bulan 1–7 masuk tahun kedua dari TA.
+        $baseQueryPenguji1 = PengajuanSurat::whereNotIn('status', ['ditolak'])
+            ->whereNotNull('dosen_penguji_id');
+
+        $baseQueryPenguji2 = PengajuanSurat::whereNotIn('status', ['ditolak'])
+            ->whereNotNull('dosen_penguji_2_id');
+
+        if ($bulan) {
+            // Tentukan tahun kalender berdasarkan posisi bulan dalam tahun akademik
+            $tahunKalender = $bulan >= 8 ? $tahunMulai : $tahunAkhir;
+
+            $baseQueryPenguji1->whereMonth('created_at', $bulan)
+                ->whereYear('created_at', $tahunKalender);
+
+            $baseQueryPenguji2->whereMonth('created_at', $bulan)
+                ->whereYear('created_at', $tahunKalender);
+        } else {
+            [$mulai, $akhir] = $this->rentangTahunAkademik($ta);
+            $baseQueryPenguji1->whereBetween('created_at', [$mulai, $akhir]);
+            $baseQueryPenguji2->whereBetween('created_at', [$mulai, $akhir]);
+        }
+
+        $penguji1 = (clone $baseQueryPenguji1)
             ->groupBy('dosen_penguji_id')
             ->select('dosen_penguji_id as dosen_id', DB::raw('COUNT(DISTINCT mahasiswa_id) as agg'))
             ->pluck('agg', 'dosen_id');
 
-        $penguji2 = PengajuanSurat::whereNotIn('status', ['ditolak'])
-            ->whereBetween('created_at', [$mulai, $akhir])
-            ->whereNotNull('dosen_penguji_2_id')
+        $penguji2 = (clone $baseQueryPenguji2)
             ->groupBy('dosen_penguji_2_id')
             ->select('dosen_penguji_2_id as dosen_id', DB::raw('COUNT(DISTINCT mahasiswa_id) as agg'))
             ->pluck('agg', 'dosen_id');
@@ -171,7 +192,7 @@ class RasioDosenService
             // Bimbingan aktif: pembimbing 1 + pembimbing 2 lintas tahun
             $d->jumlah_bimbingan = (int) ($bimbingan1[$d->id] ?? 0) + (int) ($bimbingan2[$d->id] ?? 0);
 
-            // Pengujian per tahun akademik berjalan
+            // Pengujian per tahun akademik berjalan (atau per bulan)
             $d->jumlah_penguji_1 = (int) ($penguji1[$d->id] ?? 0);
             $d->jumlah_penguji_2 = (int) ($penguji2[$d->id] ?? 0);
             $d->jumlah_pengujian = $d->jumlah_penguji_1 + $d->jumlah_penguji_2;

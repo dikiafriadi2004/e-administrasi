@@ -36,6 +36,24 @@
                         <option value="{{ $tahunAktif }}" selected>{{ $tahunAktif }} (Aktif)</option>
                     @endif
                 </select>
+
+                <label class="text-xs font-medium text-slate-500 ml-3">Bulan:</label>
+                <select name="bulan" onchange="this.form.submit()"
+                    class="rounded-lg border-slate-200 py-1.5 pl-3 pr-8 text-sm shadow-sm focus:border-brand-400 focus:ring-brand-400">
+                    <option value="">Semua Bulan</option>
+                    <option value="8" {{ $bulan === 8 ? 'selected' : '' }}>Agustus</option>
+                    <option value="9" {{ $bulan === 9 ? 'selected' : '' }}>September</option>
+                    <option value="10" {{ $bulan === 10 ? 'selected' : '' }}>Oktober</option>
+                    <option value="11" {{ $bulan === 11 ? 'selected' : '' }}>November</option>
+                    <option value="12" {{ $bulan === 12 ? 'selected' : '' }}>Desember</option>
+                    <option value="1" {{ $bulan === 1 ? 'selected' : '' }}>Januari</option>
+                    <option value="2" {{ $bulan === 2 ? 'selected' : '' }}>Februari</option>
+                    <option value="3" {{ $bulan === 3 ? 'selected' : '' }}>Maret</option>
+                    <option value="4" {{ $bulan === 4 ? 'selected' : '' }}>April</option>
+                    <option value="5" {{ $bulan === 5 ? 'selected' : '' }}>Mei</option>
+                    <option value="6" {{ $bulan === 6 ? 'selected' : '' }}>Juni</option>
+                    <option value="7" {{ $bulan === 7 ? 'selected' : '' }}>Juli</option>
+                </select>
             </form>
         </div>
 
@@ -44,9 +62,15 @@
             <span class="font-semibold">Info:</span>
             <strong>Bimbingan Aktif</strong> dihitung dari seluruh mahasiswa yang judulnya disetujui dan belum selesai sidang,
             <em>tanpa batas tahun akademik</em> — mahasiswa yang mengajukan judul tahun lalu tetap terhitung selama belum selesai.
-            <strong>Penguji I &amp; II</strong> dihitung dari event seminar/sidang dalam tahun akademik
-            <span class="font-semibold">{{ $tahunDipilih }}</span>
-            (Agustus {{ explode('/', $tahunDipilih)[0] }} – Juli {{ explode('/', $tahunDipilih)[1] ?? (explode('/', $tahunDipilih)[0]+1) }}).
+            @if ($bulan)
+                <strong>Penguji I &amp; II</strong> dihitung dari event seminar/sidang pada bulan
+                <span class="font-semibold">{{ $namaBulan }} {{ $bulan >= 8 ? explode('/', $tahunDipilih)[0] : (explode('/', $tahunDipilih)[1] ?? (explode('/', $tahunDipilih)[0]+1)) }}</span>
+                dalam tahun akademik <span class="font-semibold">{{ $tahunDipilih }}</span>.
+            @else
+                <strong>Penguji I &amp; II</strong> dihitung dari event seminar/sidang dalam tahun akademik
+                <span class="font-semibold">{{ $tahunDipilih }}</span>
+                (Agustus {{ explode('/', $tahunDipilih)[0] }} – Juli {{ explode('/', $tahunDipilih)[1] ?? (explode('/', $tahunDipilih)[0]+1) }}).
+            @endif
         </div>
 
         {{-- Chart Bar Rasio Dosen --}}
@@ -74,8 +98,8 @@
                         <th class="px-5 py-3 text-left">Nama Dosen</th>
                         <th class="px-5 py-3 text-left">NIP</th>
                         <th class="px-5 py-3 text-center" title="Jumlah mahasiswa yang masih aktif dibimbing, tanpa batas tahun akademik">Bimbingan Aktif</th>
-                        <th class="px-5 py-3 text-center" title="Jumlah mahasiswa yang diuji sebagai Penguji I pada tahun akademik ini">Penguji I</th>
-                        <th class="px-5 py-3 text-center" title="Jumlah mahasiswa yang diuji sebagai Penguji II pada tahun akademik ini">Penguji II</th>
+                        <th class="px-5 py-3 text-center" title="Jumlah mahasiswa yang diuji sebagai Penguji I pada tahun akademik ini">Penguji I{{ $bulan ? ' ('.$namaBulan.')' : '' }}</th>
+                        <th class="px-5 py-3 text-center" title="Jumlah mahasiswa yang diuji sebagai Penguji II pada tahun akademik ini">Penguji II{{ $bulan ? ' ('.$namaBulan.')' : '' }}</th>
                         <th class="px-5 py-3 text-center">Total Penguji</th>
                         <th class="px-5 py-3 text-center">Kapasitas Maks</th>
                         <th class="px-5 py-3 text-center">Status</th>
