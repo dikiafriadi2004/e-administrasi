@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureKaprodi;
 use App\Http\Middleware\EnsureMahasiswa;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsureSuperadmin;
+use App\Http\Middleware\RedirectIfInstalled;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -22,11 +23,12 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'mahasiswa'        => EnsureMahasiswa::class,
-            'admin'            => EnsureAdmin::class,
-            'kaprodi'          => EnsureKaprodi::class,
-            'superadmin'       => EnsureSuperadmin::class,
+            'mahasiswa' => EnsureMahasiswa::class,
+            'admin' => EnsureAdmin::class,
+            'kaprodi' => EnsureKaprodi::class,
+            'superadmin' => EnsureSuperadmin::class,
             'password.changed' => EnsurePasswordChanged::class,
+            'installer.check' => RedirectIfInstalled::class,
         ]);
 
         // Kecualikan semua route installer dari CSRF dan session encryption

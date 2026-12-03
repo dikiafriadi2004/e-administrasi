@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Pengaturan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
 
 class PengaturanController extends Controller
@@ -45,6 +46,13 @@ class PengaturanController extends Controller
         }
 
         Pengaturan::flushCache();
+
+        Log::info('Admin updated system settings', [
+            'actor_id' => auth()->id(),
+            'actor_name' => auth()->user()->name,
+            'prodi_id' => $prodiId,
+            'keys_updated' => array_keys(array_filter($data, fn ($v) => $v !== null)),
+        ]);
 
         return redirect()->route('admin.pengaturan.index')
             ->with('success', 'Pengaturan berhasil disimpan.');

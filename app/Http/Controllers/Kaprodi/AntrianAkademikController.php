@@ -11,6 +11,7 @@ use App\Services\RasioDosenService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -101,9 +102,10 @@ class AntrianAkademikController extends Controller
     /** Setujui judul + tetapkan pembimbing: diverifikasi_admin → disetujui */
     public function setujuiJudul(Request $request, PengajuanJudul $pengajuan): RedirectResponse
     {
+        $prodiId = auth()->user()->prodi_id;
         $request->validate([
-            'dosen_pembimbing_id' => ['required', 'exists:dosens,id'],
-            'dosen_pembimbing_2_id' => ['nullable', 'string', 'exists:dosens,id', 'different:dosen_pembimbing_id'],
+            'dosen_pembimbing_id' => ['required', Rule::exists('dosens', 'id')->where('prodi_id', $prodiId)],
+            'dosen_pembimbing_2_id' => ['nullable', 'string', Rule::exists('dosens', 'id')->where('prodi_id', $prodiId), 'different:dosen_pembimbing_id'],
             'catatan_kaprodi' => ['nullable', 'string', 'max:1000'],
         ], [
             'dosen_pembimbing_id.required' => 'Pilih dosen pembimbing sebelum menyetujui.',
@@ -147,9 +149,10 @@ class AntrianAkademikController extends Controller
     /** Setujui seminar proposal + tetapkan 2 penguji (jadwal ditetapkan Admin) */
     public function setujuiSeminar(Request $request, PengajuanSurat $pengajuan): RedirectResponse
     {
+        $prodiId = auth()->user()->prodi_id;
         $request->validate([
-            'dosen_penguji_id' => ['required', 'exists:dosens,id'],
-            'dosen_penguji_2_id' => ['required', 'exists:dosens,id', 'different:dosen_penguji_id'],
+            'dosen_penguji_id' => ['required', Rule::exists('dosens', 'id')->where('prodi_id', $prodiId)],
+            'dosen_penguji_2_id' => ['required', Rule::exists('dosens', 'id')->where('prodi_id', $prodiId), 'different:dosen_penguji_id'],
             'catatan_kaprodi' => ['nullable', 'string', 'max:1000'],
         ], [
             'dosen_penguji_id.required' => 'Pilih dosen penguji 1 sebelum menyetujui.',
@@ -213,9 +216,10 @@ class AntrianAkademikController extends Controller
     /** Setujui sidang + tetapkan 2 penguji (jadwal ditetapkan Admin) */
     public function setujuiSidang(Request $request, PengajuanSurat $pengajuan): RedirectResponse
     {
+        $prodiId = auth()->user()->prodi_id;
         $request->validate([
-            'dosen_penguji_id' => ['required', 'exists:dosens,id'],
-            'dosen_penguji_2_id' => ['required', 'exists:dosens,id', 'different:dosen_penguji_id'],
+            'dosen_penguji_id' => ['required', Rule::exists('dosens', 'id')->where('prodi_id', $prodiId)],
+            'dosen_penguji_2_id' => ['required', Rule::exists('dosens', 'id')->where('prodi_id', $prodiId), 'different:dosen_penguji_id'],
             'catatan_kaprodi' => ['nullable', 'string', 'max:1000'],
         ], [
             'dosen_penguji_id.required' => 'Pilih dosen penguji 1 sebelum menyetujui.',

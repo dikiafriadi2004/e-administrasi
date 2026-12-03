@@ -21,9 +21,12 @@ trait BerkasDownloadTrait
         return Storage::disk('private')->download($berkas->path_file, $berkas->nama_asli);
     }
 
-    /** Override di subclass untuk validasi akses */
+    /**
+     * Subclass WAJIB override method ini untuk validasi kepemilikan berkas.
+     * Default abort(403) mencegah akses tidak sengaja jika subclass lupa override.
+     */
     protected function authorizeDownloadBerkas(BerkasPengajuan $berkas): void
     {
-        // Default: allow all authenticated users (middleware di route sudah handle role)
+        abort(403, 'authorizeDownloadBerkas() belum diimplementasikan di subclass.');
     }
 }

@@ -5,7 +5,7 @@ use App\Http\Controllers\PreviewSuratController;
 use Illuminate\Support\Facades\Route;
 
 // ── Web Installer ──────────────────────────────────────────────────────────
-Route::middleware(['web'])->group(function () {
+Route::middleware(['web', 'installer.check'])->group(function () {
     Route::get('/installer', [InstallerController::class, 'index'])->name('installer.index');
     Route::post('/installer/database', [InstallerController::class, 'storeDatabase'])->name('installer.database');
     Route::post('/installer/setup', [InstallerController::class, 'runSetup'])->name('installer.setup');
