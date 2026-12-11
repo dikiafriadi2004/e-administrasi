@@ -3,18 +3,18 @@
 namespace App\Http\Controllers\Superadmin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Dosen;
 use App\Models\Mahasiswa;
 use App\Models\PengajuanJudul;
 use App\Models\PengajuanSurat;
 use App\Models\Prodi;
-use App\Models\User;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
     public function index(): View
     {
+        abort_unless(auth()->user()->isSuperadmin(), 403);
+
         $totalProdis = Prodi::count();
         $totalMahasiswas = Mahasiswa::withoutGlobalScope('prodi')->count();
         $totalPengajuanSurat = PengajuanSurat::withoutGlobalScope('prodi')->count();

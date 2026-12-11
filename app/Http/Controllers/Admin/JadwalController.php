@@ -243,11 +243,15 @@ class JadwalController extends Controller
      */
     public function downloadUndangan(PengajuanSurat $pengajuan): mixed
     {
+        // Defense-in-depth: validasi prodi_id eksplisit
+        abort_unless($pengajuan->prodi_id === auth()->user()->prodi_id, 403, 'Akses ditolak.');
+
         // Route ini hanya untuk admin — diproteksi via middleware
         // Prioritas: scan (sudah TTD) → docx (belum TTD)
         $path = $pengajuan->file_scan ?? $pengajuan->file_docx;
         abort_if(! $path, 404, 'Surat undangan belum tersedia.');
         abort_unless(Storage::disk('private')->exists($path), 404, 'File tidak ditemukan.');
+        $this->validateStoragePath($path);
 
         $ext = $pengajuan->file_scan ? 'pdf' : 'docx';
         $nama = PengajuanSurat::namaFileDownload($pengajuan, $ext);
@@ -307,8 +311,15 @@ class JadwalController extends Controller
     /** Download berkas syarat mahasiswa (untuk admin) */
     public function downloadBerkas(BerkasPengajuan $berkas): StreamedResponse
     {
+        // Defense-in-depth: validasi prodi_id eksplisit melalui relasi pengajuan
+        $berkas->load('pengajuan');
+        if ($berkas->pengajuan && isset($berkas->pengajuan->prodi_id)) {
+            abort_unless($berkas->pengajuan->prodi_id === auth()->user()->prodi_id, 403, 'Akses ditolak.');
+        }
+
         // Route ini hanya untuk admin/kaprodi — diproteksi via middleware
         abort_unless(Storage::disk('private')->exists($berkas->path_file), 404, 'File tidak ditemukan.');
+        $this->validateStoragePath($berkas->path_file);
 
         return Storage::disk('private')->download($berkas->path_file, $berkas->nama_asli);
     }
@@ -415,6 +426,9 @@ class JadwalController extends Controller
      */
     public function downloadPostSidang(PengajuanSurat $pengajuan, string $jenis): StreamedResponse
     {
+        // Defense-in-depth: validasi prodi_id eksplisit
+        abort_unless($pengajuan->prodi_id === auth()->user()->prodi_id, 403, 'Akses ditolak.');
+
         abort_unless($pengajuan->jenis_surat === 'sidang_skripsi', 404);
 
         $kolom = match ($jenis) {
@@ -426,6 +440,7 @@ class JadwalController extends Controller
 
         abort_if(! $kolom || ! $pengajuan->$kolom, 404, 'File tidak tersedia.');
         abort_unless(Storage::disk('private')->exists($pengajuan->$kolom), 404, 'File tidak ditemukan.');
+        $this->validateStoragePath($pengajuan->$kolom);
 
         $pengajuan->loadMissing('mahasiswa');
         $nim = $pengajuan->mahasiswa?->nim ?? 'unknown';
@@ -437,12 +452,28 @@ class JadwalController extends Controller
 
     public function downloadAbsensi(PengajuanSurat $pengajuan): StreamedResponse
     {
+        // Defense-in-depth: validasi prodi_id eksplisit
+        abort_unless($pengajuan->prodi_id === auth()->user()->prodi_id, 403, 'Akses ditolak.');
+
         abort_unless($pengajuan->file_absensi_seminar, 404, 'Absensi belum tersedia.');
         abort_unless(Storage::disk('private')->exists($pengajuan->file_absensi_seminar), 404, 'File tidak ditemukan.');
+        $this->validateStoragePath($pengajuan->file_absensi_seminar);
 
         $pengajuan->loadMissing('mahasiswa');
         $nama = 'absensi_seminar_'.$pengajuan->mahasiswa->nim.'.'.pathinfo($pengajuan->file_absensi_seminar, PATHINFO_EXTENSION);
 
         return Storage::disk('private')->download($pengajuan->file_absensi_seminar, $nama);
+    }
+
+    /**
+     * Validasi path file dari DB tidak mengandung path traversal sequences.
+     */
+    private function validateStoragePath(string $path): void
+    {
+        abort_if(
+            str_contains($path, '..') || str_contains($path, '//'),
+            403,
+            'Invalid file path'
+        );
     }
 }

@@ -295,6 +295,7 @@ class AntrianAkademikController extends Controller
                 && in_array($pengajuan->jenis_surat, ['seminar_proposal', 'sidang_skripsi'], true));
 
         abort_unless($isAkademik, 403, 'Akses ke berkas ini tidak diizinkan.');
+        abort_if(str_contains($berkas->path_file, '..') || str_contains($berkas->path_file, '//'), 403, 'Invalid file path');
         abort_unless(Storage::disk('private')->exists($berkas->path_file), 404, 'File tidak ditemukan.');
 
         return Storage::disk('private')->download($berkas->path_file, $berkas->nama_asli);

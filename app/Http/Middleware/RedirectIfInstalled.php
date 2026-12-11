@@ -12,9 +12,17 @@ class RedirectIfInstalled
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // Cek marker file dulu (lebih cepat dari DB query)
+        if (file_exists(storage_path('app/installed.lock'))) {
+            return redirect()->route('login')->with('error', 'Aplikasi sudah terinstall.');
+        }
+
         try {
             if (Schema::hasTable('users') &&
                 User::where('role', 'superadmin')->exists()) {
+                // Buat marker file jika belum ada
+                @file_put_contents(storage_path('app/installed.lock'), now()->toISOString());
+
                 return redirect()->route('login')
                     ->with('error', 'Aplikasi sudah terinstall.');
             }

@@ -61,6 +61,7 @@ class TemplateSuratController extends Controller
 
         abort_unless($template, 404, "Template untuk {$jenis} belum tersedia.");
         abort_unless(Storage::disk('private')->exists($template->path_file), 404, 'File template tidak ditemukan di server.');
+        abort_if(str_contains($template->path_file, '..') || str_contains($template->path_file, '//'), 403, 'Invalid file path');
 
         $namaDownload = $jenis.'_template.docx';
 
@@ -81,7 +82,7 @@ class TemplateSuratController extends Controller
 
         // Hapus template lama hanya untuk prodi yang sedang login
         $prodiId = auth()->user()->prodi_id ?? 1;
-        $templateLama = TemplateSurat::withoutGlobalScopes()
+        $templateLama = TemplateSurat::withoutGlobalScope('prodi')
             ->where('jenis_surat', $jenis)
             ->where('prodi_id', $prodiId)
             ->get();
@@ -92,7 +93,7 @@ class TemplateSuratController extends Controller
         }
 
         // Hapus record lama dari DB hanya untuk prodi yang sedang login
-        TemplateSurat::withoutGlobalScopes()
+        TemplateSurat::withoutGlobalScope('prodi')
             ->where('jenis_surat', $jenis)
             ->where('prodi_id', $prodiId)
             ->delete();

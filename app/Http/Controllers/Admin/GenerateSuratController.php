@@ -82,6 +82,7 @@ class GenerateSuratController extends Controller
         };
 
         abort_if(! $path, 404, 'File tidak tersedia atau belum digenerate.');
+        abort_if(str_contains($path, '..') || str_contains($path, '//'), 403, 'Invalid file path');
         abort_unless(Storage::disk('private')->exists($path), 404, 'File tidak tersedia.');
 
         // Format: {nim}_{nama_depan}_{jenis_surat}.ext — contoh: 1215_Herman_seminar_proposal.docx

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Prodi;
 use App\Models\User;
+use Database\Seeders\PengaturanSeeder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -53,12 +54,12 @@ class InstallerController extends Controller
     public function storeDatabase(Request $request): RedirectResponse
     {
         $request->validate([
-            'db_host'     => ['required', 'string'],
-            'db_port'     => ['required', 'numeric'],
+            'db_host' => ['required', 'string'],
+            'db_port' => ['required', 'numeric'],
             'db_database' => ['required', 'string'],
             'db_username' => ['required', 'string'],
             'db_password' => ['nullable', 'string'],
-            'app_url'     => ['required', 'url'],
+            'app_url' => ['required', 'url'],
         ]);
 
         // Test koneksi
@@ -75,12 +76,12 @@ class InstallerController extends Controller
 
         // Update .env
         $this->updateEnv([
-            'DB_HOST'     => $request->db_host,
-            'DB_PORT'     => $request->db_port,
+            'DB_HOST' => $request->db_host,
+            'DB_PORT' => $request->db_port,
             'DB_DATABASE' => $request->db_database,
             'DB_USERNAME' => $request->db_username,
             'DB_PASSWORD' => $request->db_password ?? '',
-            'APP_URL'     => rtrim($request->app_url, '/'),
+            'APP_URL' => rtrim($request->app_url, '/'),
         ]);
 
         return redirect()->route('installer.index', ['step' => 3]);
@@ -143,36 +144,36 @@ class InstallerController extends Controller
     public function storeProdi(Request $request): RedirectResponse
     {
         $request->validate([
-            'nama_prodi'      => ['required', 'string', 'max:255'],
-            'kode_prodi'      => ['required', 'string', 'max:50'],
-            'nama_fakultas'   => ['nullable', 'string', 'max:255'],
+            'nama_prodi' => ['required', 'string', 'max:255'],
+            'kode_prodi' => ['required', 'string', 'max:50'],
+            'nama_fakultas' => ['nullable', 'string', 'max:255'],
             'nama_universitas' => ['nullable', 'string', 'max:255'],
-            'kota_prodi'      => ['nullable', 'string', 'max:100'],
-            'kode_institusi'  => ['nullable', 'string', 'max:50'],
+            'kota_prodi' => ['nullable', 'string', 'max:100'],
+            'kode_institusi' => ['nullable', 'string', 'max:50'],
         ]);
 
         try {
             $prodi = Prodi::create([
-                'nama_prodi'       => $request->nama_prodi,
-                'kode_prodi'       => $request->kode_prodi,
-                'nama_fakultas'    => $request->nama_fakultas,
+                'nama_prodi' => $request->nama_prodi,
+                'kode_prodi' => $request->kode_prodi,
+                'nama_fakultas' => $request->nama_fakultas,
                 'nama_universitas' => $request->nama_universitas,
-                'kota_prodi'       => $request->kota_prodi,
-                'kode_institusi'   => $request->kode_institusi,
-                'is_aktif'         => true,
+                'kota_prodi' => $request->kota_prodi,
+                'kode_institusi' => $request->kode_institusi,
+                'is_aktif' => true,
             ]);
 
             // Seed pengaturan default dulu
-            (new \Database\Seeders\PengaturanSeeder())->run($prodi->id);
+            (new PengaturanSeeder)->run($prodi->id);
 
             // Update nilai pengaturan dari data yang diinput
             $map = [
-                'nama_prodi'       => $request->nama_prodi,
-                'nama_fakultas'    => $request->nama_fakultas ?? '',
+                'nama_prodi' => $request->nama_prodi,
+                'nama_fakultas' => $request->nama_fakultas ?? '',
                 'nama_universitas' => $request->nama_universitas ?? '',
-                'kota_prodi'       => $request->kota_prodi ?? '',
-                'kode_prodi'       => $request->kode_prodi,
-                'kode_institusi'   => $request->kode_institusi ?? '',
+                'kota_prodi' => $request->kota_prodi ?? '',
+                'kode_prodi' => $request->kode_prodi,
+                'kode_institusi' => $request->kode_institusi ?? '',
             ];
             foreach ($map as $key => $value) {
                 DB::table('pengaturan')
@@ -193,18 +194,18 @@ class InstallerController extends Controller
     public function storeSuperadmin(Request $request): RedirectResponse
     {
         $request->validate([
-            'nama'     => ['required', 'string', 'max:255'],
-            'email'    => ['required', 'email', 'unique:users,email'],
+            'nama' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
         User::create([
-            'name'               => $request->nama,
-            'email'              => $request->email,
-            'password'           => Hash::make($request->password),
-            'role'               => 'superadmin',
-            'is_active'          => true,
-            'email_verified_at'  => now(),
+            'name' => $request->nama,
+            'email' => $request->email,
+            'password' => Hash::make($request->password),
+            'role' => 'superadmin',
+            'is_active' => true,
+            'email_verified_at' => now(),
         ]);
 
         session(['installer_superadmin_email' => $request->email]);
@@ -226,38 +227,38 @@ class InstallerController extends Controller
         }
 
         $request->validate([
-            'admin_nama'       => ['required', 'string', 'max:255'],
-            'admin_email'      => ['required', 'email', 'unique:users,email'],
-            'admin_password'   => ['required', 'string', 'min:8', 'confirmed'],
-            'kaprodi_nama'     => ['required', 'string', 'max:255'],
-            'kaprodi_email'    => ['required', 'email', 'unique:users,email', 'different:admin_email'],
+            'admin_nama' => ['required', 'string', 'max:255'],
+            'admin_email' => ['required', 'email', 'unique:users,email'],
+            'admin_password' => ['required', 'string', 'min:8', 'confirmed'],
+            'kaprodi_nama' => ['required', 'string', 'max:255'],
+            'kaprodi_email' => ['required', 'email', 'unique:users,email', 'different:admin_email'],
             'kaprodi_password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [
-            'admin_email.unique'    => 'Email admin sudah digunakan. Gunakan email lain.',
-            'kaprodi_email.unique'  => 'Email kaprodi sudah digunakan. Gunakan email lain.',
+            'admin_email.unique' => 'Email admin sudah digunakan. Gunakan email lain.',
+            'kaprodi_email.unique' => 'Email kaprodi sudah digunakan. Gunakan email lain.',
             'kaprodi_email.different' => 'Email kaprodi tidak boleh sama dengan email admin.',
-            'admin_password.confirmed'   => 'Konfirmasi password admin tidak cocok.',
+            'admin_password.confirmed' => 'Konfirmasi password admin tidak cocok.',
             'kaprodi_password.confirmed' => 'Konfirmasi password kaprodi tidak cocok.',
         ]);
 
         try {
             User::create([
-                'name'              => $request->admin_nama,
-                'email'             => $request->admin_email,
-                'password'          => Hash::make($request->admin_password),
-                'role'              => 'admin',
-                'prodi_id'          => $prodiId,
-                'is_active'         => true,
+                'name' => $request->admin_nama,
+                'email' => $request->admin_email,
+                'password' => Hash::make($request->admin_password),
+                'role' => 'admin',
+                'prodi_id' => $prodiId,
+                'is_active' => true,
                 'email_verified_at' => now(),
             ]);
 
             User::create([
-                'name'              => $request->kaprodi_nama,
-                'email'             => $request->kaprodi_email,
-                'password'          => Hash::make($request->kaprodi_password),
-                'role'              => 'kaprodi',
-                'prodi_id'          => $prodiId,
-                'is_active'         => true,
+                'name' => $request->kaprodi_nama,
+                'email' => $request->kaprodi_email,
+                'password' => Hash::make($request->kaprodi_password),
+                'role' => 'kaprodi',
+                'prodi_id' => $prodiId,
+                'is_active' => true,
                 'email_verified_at' => now(),
             ]);
         } catch (\Throwable $e) {
@@ -268,9 +269,12 @@ class InstallerController extends Controller
         }
 
         session([
-            'installer_admin_email'   => $request->admin_email,
+            'installer_admin_email' => $request->admin_email,
             'installer_kaprodi_email' => $request->kaprodi_email,
         ]);
+
+        // Simpan marker file agar installer tidak bisa diakses lagi
+        @file_put_contents(storage_path('app/installed.lock'), now()->toISOString());
 
         // Hapus semua session lama agar tidak ada konflik CSRF setelah install
         $sessionPath = storage_path('framework/sessions');

@@ -15,6 +15,8 @@ class PenggunaProdiController extends Controller
 {
     public function index(Prodi $prodi): View
     {
+        abort_unless(auth()->user()->isSuperadmin(), 403);
+
         $pengguna = $prodi->users()
             ->whereIn('role', ['admin', 'kaprodi'])
             ->orderBy('role')
@@ -26,6 +28,8 @@ class PenggunaProdiController extends Controller
 
     public function store(Request $request, Prodi $prodi): RedirectResponse
     {
+        abort_unless(auth()->user()->isSuperadmin(), 403);
+
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
@@ -47,6 +51,7 @@ class PenggunaProdiController extends Controller
 
     public function destroy(Prodi $prodi, User $user): RedirectResponse
     {
+        abort_unless(auth()->user()->isSuperadmin(), 403);
         abort_if($user->prodi_id !== $prodi->id, 403);
 
         Log::info('Superadmin deleted user', [
@@ -66,6 +71,7 @@ class PenggunaProdiController extends Controller
 
     public function resetPassword(Request $request, Prodi $prodi, User $user): RedirectResponse
     {
+        abort_unless(auth()->user()->isSuperadmin(), 403);
         abort_if($user->prodi_id !== $prodi->id, 403);
 
         $data = $request->validate([

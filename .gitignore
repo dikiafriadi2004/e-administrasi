@@ -44,6 +44,7 @@ Thumbs.db
 /storage/app/private/berkas
 /storage/app/private/scan
 /storage/app/public
+/storage/app/installed.lock
 # Template DOCX di-commit ke repo agar tersedia di production
 !/storage/app/private/templates
 

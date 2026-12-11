@@ -603,6 +603,7 @@ class PengajuanSuratController extends Controller
             abort(403, 'Dokumen ini tidak dapat didownload karena pengajuan telah ditolak.');
         }
 
+        abort_if(str_contains($path, '..') || str_contains($path, '//'), 403, 'Invalid file path');
         abort_unless(Storage::disk('private')->exists($path), 404, 'File tidak tersedia.');
 
         // Format: {nim}_{nama_depan}_{jenis_surat}.ext — contoh: 1215_Herman_seminar_proposal.docx
@@ -628,6 +629,7 @@ class PengajuanSuratController extends Controller
         };
 
         abort_unless($milik, 403);
+        abort_if(str_contains($berkas->path_file, '..') || str_contains($berkas->path_file, '//'), 403, 'Invalid file path');
         abort_unless(Storage::disk('private')->exists($berkas->path_file), 404, 'File tidak ditemukan.');
 
         return Storage::disk('private')->download($berkas->path_file, $berkas->nama_asli);
@@ -651,6 +653,7 @@ class PengajuanSuratController extends Controller
 
         abort_unless($kolom !== null, 404, 'Jenis berkas tidak valid.');
         abort_unless($pengajuanSurat->$kolom, 404, 'Berkas belum tersedia.');
+        abort_if(str_contains($pengajuanSurat->$kolom, '..') || str_contains($pengajuanSurat->$kolom, '//'), 403, 'Invalid file path');
         abort_unless(Storage::disk('private')->exists($pengajuanSurat->$kolom), 404, 'File tidak ditemukan.');
 
         $labelNama = [
@@ -674,6 +677,7 @@ class PengajuanSuratController extends Controller
         );
         abort_unless($pengajuanSurat->jenis_surat === 'seminar_proposal', 404);
         abort_unless($pengajuanSurat->file_absensi_seminar, 404, 'Absensi belum tersedia.');
+        abort_if(str_contains($pengajuanSurat->file_absensi_seminar, '..') || str_contains($pengajuanSurat->file_absensi_seminar, '//'), 403, 'Invalid file path');
         abort_unless(Storage::disk('private')->exists($pengajuanSurat->file_absensi_seminar), 404, 'File tidak ditemukan.');
 
         $ext = pathinfo($pengajuanSurat->file_absensi_seminar, PATHINFO_EXTENSION);
