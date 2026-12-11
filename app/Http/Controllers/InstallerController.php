@@ -261,6 +261,9 @@ class InstallerController extends Controller
                 'is_active' => true,
                 'email_verified_at' => now(),
             ]);
+
+            // Simpan marker file setelah kedua akun berhasil dibuat
+            @file_put_contents(storage_path('app/installed.lock'), now()->toISOString());
         } catch (\Throwable $e) {
             return redirect()
                 ->route('installer.index', ['step' => 6])
@@ -272,9 +275,6 @@ class InstallerController extends Controller
             'installer_admin_email' => $request->admin_email,
             'installer_kaprodi_email' => $request->kaprodi_email,
         ]);
-
-        // Simpan marker file agar installer tidak bisa diakses lagi
-        @file_put_contents(storage_path('app/installed.lock'), now()->toISOString());
 
         // Hapus semua session lama agar tidak ada konflik CSRF setelah install
         $sessionPath = storage_path('framework/sessions');

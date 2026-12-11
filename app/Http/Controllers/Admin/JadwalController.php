@@ -312,10 +312,13 @@ class JadwalController extends Controller
     public function downloadBerkas(BerkasPengajuan $berkas): StreamedResponse
     {
         // Defense-in-depth: validasi prodi_id eksplisit melalui relasi pengajuan
+        // Treat a missing/null relation as a denial — orphaned rows must not bypass the check.
         $berkas->load('pengajuan');
-        if ($berkas->pengajuan && isset($berkas->pengajuan->prodi_id)) {
-            abort_unless($berkas->pengajuan->prodi_id === auth()->user()->prodi_id, 403, 'Akses ditolak.');
-        }
+        abort_unless(
+            $berkas->pengajuan && $berkas->pengajuan->prodi_id === auth()->user()->prodi_id,
+            403,
+            'Akses ditolak.'
+        );
 
         // Route ini hanya untuk admin/kaprodi — diproteksi via middleware
         abort_unless(Storage::disk('private')->exists($berkas->path_file), 404, 'File tidak ditemukan.');

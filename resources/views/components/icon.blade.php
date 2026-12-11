@@ -12,6 +12,7 @@
         $svg = preg_replace('/<script\b[^>]*>[\s\S]*?<\/script>/i', '', $svg);
         $svg = preg_replace('/\s+on\w+="[^"]*"/i', '', $svg);
         $svg = preg_replace('/\s+on\w+=\'[^\']*\'/i', '', $svg);
+        $svg = preg_replace('/\s+on\w+=[^\s>]*/i', '', $svg);
         $svg = preg_replace('/<!--.*?-->/s', '', $svg);
         $svg = preg_replace('/\s+width="[^"]*"/', '', $svg);
         $svg = preg_replace('/\s+height="[^"]*"/', '', $svg);
