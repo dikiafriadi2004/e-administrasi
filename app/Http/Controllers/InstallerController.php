@@ -261,9 +261,6 @@ class InstallerController extends Controller
                 'is_active' => true,
                 'email_verified_at' => now(),
             ]);
-
-            // Simpan marker file setelah kedua akun berhasil dibuat
-            @file_put_contents(storage_path('app/installed.lock'), now()->toISOString());
         } catch (\Throwable $e) {
             return redirect()
                 ->route('installer.index', ['step' => 6])
@@ -285,6 +282,10 @@ class InstallerController extends Controller
                 }
             }
         }
+
+        // Simpan marker file di akhir setelah semua operasi selesai
+        // Jika gagal menulis marker, aplikasi tetap terinstall (cek DB di middleware)
+        @file_put_contents(storage_path('app/installed.lock'), now()->toISOString());
 
         return redirect()->route('installer.index', ['step' => 7]);
     }

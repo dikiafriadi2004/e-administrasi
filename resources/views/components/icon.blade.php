@@ -13,6 +13,12 @@
         $svg = preg_replace('/\s+on\w+="[^"]*"/i', '', $svg);
         $svg = preg_replace('/\s+on\w+=\'[^\']*\'/i', '', $svg);
         $svg = preg_replace('/\s+on\w+=[^\s>]*/i', '', $svg);
+        // Hapus javascript: URIs di href dan xlink:href
+        $svg = preg_replace('/\s+(xlink:)?href\s*=\s*(["\'])javascript:[^"\']*\2/i', '', $svg);
+        $svg = preg_replace('/\s+(xlink:)?href\s*=\s*javascript:[^\s>]*/i', '', $svg);
+        // Hapus animate dan set elements yang bisa trigger JS
+        $svg = preg_replace('/<animate\b[^>]*>[\s\S]*?<\/animate>/i', '', $svg);
+        $svg = preg_replace('/<set\b[^>]*>[\s\S]*?<\/set>/i', '', $svg);
         $svg = preg_replace('/<!--.*?-->/s', '', $svg);
         $svg = preg_replace('/\s+width="[^"]*"/', '', $svg);
         $svg = preg_replace('/\s+height="[^"]*"/', '', $svg);

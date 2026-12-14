@@ -250,8 +250,8 @@ class JadwalController extends Controller
         // Prioritas: scan (sudah TTD) → docx (belum TTD)
         $path = $pengajuan->file_scan ?? $pengajuan->file_docx;
         abort_if(! $path, 404, 'Surat undangan belum tersedia.');
-        abort_unless(Storage::disk('private')->exists($path), 404, 'File tidak ditemukan.');
         $this->validateStoragePath($path);
+        abort_unless(Storage::disk('private')->exists($path), 404, 'File tidak ditemukan.');
 
         $ext = $pengajuan->file_scan ? 'pdf' : 'docx';
         $nama = PengajuanSurat::namaFileDownload($pengajuan, $ext);
