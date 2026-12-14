@@ -321,8 +321,8 @@ class JadwalController extends Controller
         );
 
         // Route ini hanya untuk admin/kaprodi — diproteksi via middleware
-        abort_unless(Storage::disk('private')->exists($berkas->path_file), 404, 'File tidak ditemukan.');
         $this->validateStoragePath($berkas->path_file);
+        abort_unless(Storage::disk('private')->exists($berkas->path_file), 404, 'File tidak ditemukan.');
 
         return Storage::disk('private')->download($berkas->path_file, $berkas->nama_asli);
     }
@@ -442,8 +442,8 @@ class JadwalController extends Controller
         };
 
         abort_if(! $kolom || ! $pengajuan->$kolom, 404, 'File tidak tersedia.');
-        abort_unless(Storage::disk('private')->exists($pengajuan->$kolom), 404, 'File tidak ditemukan.');
         $this->validateStoragePath($pengajuan->$kolom);
+        abort_unless(Storage::disk('private')->exists($pengajuan->$kolom), 404, 'File tidak ditemukan.');
 
         $pengajuan->loadMissing('mahasiswa');
         $nim = $pengajuan->mahasiswa?->nim ?? 'unknown';
@@ -459,8 +459,8 @@ class JadwalController extends Controller
         abort_unless($pengajuan->prodi_id === auth()->user()->prodi_id, 403, 'Akses ditolak.');
 
         abort_unless($pengajuan->file_absensi_seminar, 404, 'Absensi belum tersedia.');
-        abort_unless(Storage::disk('private')->exists($pengajuan->file_absensi_seminar), 404, 'File tidak ditemukan.');
         $this->validateStoragePath($pengajuan->file_absensi_seminar);
+        abort_unless(Storage::disk('private')->exists($pengajuan->file_absensi_seminar), 404, 'File tidak ditemukan.');
 
         $pengajuan->loadMissing('mahasiswa');
         $nama = 'absensi_seminar_'.$pengajuan->mahasiswa->nim.'.'.pathinfo($pengajuan->file_absensi_seminar, PATHINFO_EXTENSION);

@@ -16,6 +16,11 @@ trait BerkasDownloadTrait
     {
         $this->authorizeDownloadBerkas($berkas);
 
+        abort_if(
+            str_contains($berkas->path_file, '..') || str_contains($berkas->path_file, '//'),
+            403,
+            'Invalid file path'
+        );
         abort_unless(Storage::disk('private')->exists($berkas->path_file), 404, 'File tidak ditemukan.');
 
         return Storage::disk('private')->download($berkas->path_file, $berkas->nama_asli);

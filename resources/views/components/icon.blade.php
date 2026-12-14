@@ -19,6 +19,8 @@
         // Hapus animate dan set elements yang bisa trigger JS
         $svg = preg_replace('/<animate\b[^>]*>[\s\S]*?<\/animate>/i', '', $svg);
         $svg = preg_replace('/<set\b[^>]*>[\s\S]*?<\/set>/i', '', $svg);
+        // Hapus <use> elements yang merujuk ke external resource (bukan fragment #id)
+        $svg = preg_replace('/<use\b[^>]*(?:xlink:href|href)\s*=\s*["\'](?!#)[^"\']*["\'][^>]*(?:\/>|>[\s\S]*?<\/use>)/i', '', $svg);
         $svg = preg_replace('/<!--.*?-->/s', '', $svg);
         $svg = preg_replace('/\s+width="[^"]*"/', '', $svg);
         $svg = preg_replace('/\s+height="[^"]*"/', '', $svg);
