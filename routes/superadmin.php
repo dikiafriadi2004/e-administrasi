@@ -1,11 +1,15 @@
 <?php
 
 use App\Http\Controllers\Superadmin\DashboardController;
+use App\Http\Controllers\Superadmin\ManualController;
 use App\Http\Controllers\Superadmin\PenggunaProdiController;
 use App\Http\Controllers\Superadmin\ProdiController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+// Manual Book
+Route::get('manual/download', [ManualController::class, 'download'])->name('manual.download');
 
 // Prodi CRUD
 Route::resource('prodis', ProdiController::class)->except('show');

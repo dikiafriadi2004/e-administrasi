@@ -53,6 +53,16 @@
                 Program Studi
             </a>
 
+            <p class="mt-5 mb-1.5 px-3 text-[9px] font-semibold uppercase tracking-widest text-indigo-400">Dokumen</p>
+
+            <a href="{{ route('superadmin.manual.download') }}"
+               class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors text-indigo-200 hover:bg-indigo-800 hover:text-white">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+                </svg>
+                Manual Book
+            </a>
+
         </nav>
 
         {{-- User info --}}
