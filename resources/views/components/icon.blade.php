@@ -20,7 +20,10 @@
         $svg = preg_replace('/<animate\b[^>]*>[\s\S]*?<\/animate>/i', '', $svg);
         $svg = preg_replace('/<set\b[^>]*>[\s\S]*?<\/set>/i', '', $svg);
         // Hapus <use> elements yang merujuk ke external resource (bukan fragment #id)
+        // Pattern 1: quoted href/xlink:href
         $svg = preg_replace('/<use\b[^>]*(?:xlink:href|href)\s*=\s*["\'](?!#)[^"\']*["\'][^>]*(?:\/>|>[\s\S]*?<\/use>)/i', '', $svg);
+        // Pattern 2: unquoted href (e.g., <use href=https://evil.com/x.svg>)
+        $svg = preg_replace('/<use\b[^>]*(?:xlink:href|href)\s*=\s*(?!#)(?!["\'])([^\s>]+)[^>]*(?:\/>|>[\s\S]*?<\/use>)/i', '', $svg);
         $svg = preg_replace('/<!--.*?-->/s', '', $svg);
         $svg = preg_replace('/\s+width="[^"]*"/', '', $svg);
         $svg = preg_replace('/\s+height="[^"]*"/', '', $svg);

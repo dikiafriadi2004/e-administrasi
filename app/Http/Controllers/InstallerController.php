@@ -283,9 +283,14 @@ class InstallerController extends Controller
             }
         }
 
-        // Simpan marker file di akhir setelah semua operasi selesai
-        // Jika gagal menulis marker, aplikasi tetap terinstall (cek DB di middleware)
-        @file_put_contents(storage_path('app/installed.lock'), now()->toISOString());
+        // Simpan marker file — jika gagal tulis (shared hosting permission), middleware
+        // tetap bisa detect via DB query (ada superadmin). Tidak gunakan @ suppressor
+        // agar error bisa di-log jika terjadi masalah permission.
+        $lockPath = storage_path('app/installed.lock');
+        $lockDir  = dirname($lockPath);
+        if (is_writable($lockDir)) {
+            file_put_contents($lockPath, now()->toISOString());
+        }
 
         return redirect()->route('installer.index', ['step' => 7]);
     }
